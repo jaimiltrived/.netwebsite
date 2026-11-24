@@ -263,10 +263,10 @@
 
 <asp:Content ID="Content3" ContentPlaceHolderID="ScriptsContent" runat="server">
 <script>
-        // Load recent visitors dynamically from localStorage
-        document.addEventListener('DOMContentLoaded', () => {
+        function renderDashboardTable() {
             const visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
             const tbody = document.getElementById('dashboard-visitors-tbody');
+            if (!tbody) return;
             
             // Limit to 4 recent records
             const recent = visitors.slice(0, 4);
@@ -325,14 +325,22 @@
             }
 
             // Set dynamic KPI statistics counts based on database content
-            document.getElementById('kpi-today-visitors').textContent = visitors.length;
-            document.getElementById('kpi-pending-approvals').textContent = visitors.filter(v => v.status === 'Pending').length;
-            document.getElementById('kpi-visitors-inside').textContent = visitors.filter(v => v.status === 'Inside').length;
+            const elToday = document.getElementById('kpi-today-visitors');
+            if (elToday) elToday.textContent = visitors.length;
+            const elPending = document.getElementById('kpi-pending-approvals');
+            if (elPending) elPending.textContent = visitors.filter(v => v.status === 'Pending').length;
+            const elInside = document.getElementById('kpi-visitors-inside');
+            if (elInside) elInside.textContent = visitors.filter(v => v.status === 'Inside').length;
 
             // Set current human date
             const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-            document.getElementById('dashboard-date').textContent = new Date().toLocaleDateString('en-US', dateOptions);
-            document.getElementById('welcome-username').textContent = localStorage.getItem('svpms_name') || 'Admin';
-        });
+            const elDate = document.getElementById('dashboard-date');
+            if (elDate) elDate.textContent = new Date().toLocaleDateString('en-US', dateOptions);
+            const elUser = document.getElementById('welcome-username');
+            if (elUser) elUser.textContent = localStorage.getItem('svpms_name') || 'Admin';
+        }
+
+        document.addEventListener('DOMContentLoaded', renderDashboardTable);
+        window.addEventListener('svpms:synced', renderDashboardTable);
     </script>
 </asp:Content>

@@ -51,6 +51,7 @@
                 <button id="theme-toggle" class="btn btn-sm btn-link text-color-secondary p-0 border-0" type="button" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Toggle Theme">
                     <i class="bi bi-moon-fill fs-5"></i>
                 </button>
+                <a href="<%= ResolveUrl("~/register.aspx") %>" class="btn btn-outline-secondary fs-7 py-2"><i class="bi bi-person-plus"></i> Register</a>
                 <a href="<%= ResolveUrl("~/login.aspx") %>" class="btn btn-outline-primary fs-7 py-2"><i class="bi bi-shield-lock"></i> Staff Login</a>
             </div>
         </div>
@@ -99,6 +100,9 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://unpkg.com/aos@next/dist/aos.js"></script>
     
+    <!-- QR Code Generator Engine -->
+    <script src="<%= ResolveUrl("~/assets/js/qrcode.min.js") %>"></script>
+
     <!-- Custom Scripts -->
     <script src="<%= ResolveUrl("~/assets/js/theme.js") %>"></script>
     <script src="<%= ResolveUrl("~/assets/js/animations.js") %>"></script>

@@ -117,6 +117,9 @@ function initReceptionistActions() {
 
 // Global approval actions from receptionist console
 function approveVisitor(visitorId, refresh = true) {
+    if (window.SVPMS && window.SVPMS.apiPost) {
+        window.SVPMS.apiPost('update_visitor_status', { id: visitorId, status: 'Approved' });
+    }
     let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
     const idx = visitors.findIndex(v => v.id === visitorId);
     if (idx !== -1) {
@@ -149,6 +152,9 @@ function rejectVisitor(visitorId, refresh = true) {
         }
     }).then((result) => {
         if (result.isConfirmed) {
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                window.SVPMS.apiPost('update_visitor_status', { id: visitorId, status: 'Rejected' });
+            }
             let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
             const idx = visitors.findIndex(v => v.id === visitorId);
             if (idx !== -1) {
@@ -167,10 +173,14 @@ function saveVisitorToLocalStorage(visitor) {
     let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
     visitors.unshift(visitor); // Add to beginning of array
     localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
+
+    if (window.SVPMS && window.SVPMS.apiPost) {
+        window.SVPMS.apiPost('register_visitor', visitor);
+    }
 }
 
 // Pre-fill Badge page details
-function loadBadgeDetails() {
+async function loadBadgeDetails() {
     const badgeName = document.getElementById('badge-visitor-name');
     if (!badgeName) return;
 
@@ -178,7 +188,28 @@ function loadBadgeDetails() {
     const visitorId = urlParams.get('visitorId') || 'VP-264025';
     
     let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
-    const visitor = visitors.find(v => v.id === visitorId);
+    let visitor = visitors.find(v => v.id === visitorId);
+
+    // If not in local cache, load from MySQL database
+    if (!visitor && window.SVPMS && window.SVPMS.apiGet) {
+        try {
+            const res = await window.SVPMS.apiGet('get_visitor_by_id', { id: visitorId });
+            if (res && res.success && res.visitor) {
+                const v = res.visitor;
+                visitor = {
+                    id: v.PassId || v.id,
+                    name: v.FullName || v.name,
+                    company: v.Company || v.company,
+                    host: v.HostName || v.host,
+                    department: v.DepartmentName || v.department,
+                    date: v.VisitDate || v.date,
+                    time: v.VisitTime || v.time,
+                    status: v.Status || v.status,
+                    photo: v.PhotoUrl || v.photo
+                };
+            }
+        } catch (e) { console.warn('Could not fetch visitor badge details:', e); }
+    }
 
     if (visitor) {
         document.getElementById('badge-visitor-name').textContent = visitor.name;
@@ -192,20 +223,37 @@ function loadBadgeDetails() {
             document.getElementById('badge-visitor-photo').src = visitor.photo;
         }
 
+        const badgeQr = document.getElementById('badge-qr-code');
+        if (badgeQr) {
+            badgeQr.innerHTML = '';
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(badgeQr, {
+                    text: visitor.id,
+                    width: 56,
+                    height: 56,
+                    colorDark: "#0F172A",
+                    colorLight: "#FFFFFF",
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } else {
+                badgeQr.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=60x60&data=${encodeURIComponent(visitor.id)}" style="width:56px;height:56px;">`;
+            }
+        }
+
         // Print trigger
         const printBtn = document.getElementById('print-badge-trigger-btn');
         if (printBtn) {
-            printBtn.addEventListener('click', () => {
+            printBtn.onclick = () => {
                 window.print();
-            });
+            };
         }
     }
 }
 
 // Pre-fill QR page details
 function loadQRDetails() {
-    const qrTitle = document.getElementById('qr-pass-title');
-    if (!qrTitle) return;
+    const qrTarget = document.getElementById('qr-visitor-name') || document.getElementById('qr-pass-title');
+    if (!qrTarget) return;
 
     const urlParams = new URLSearchParams(window.location.search);
     const visitorId = urlParams.get('visitorId') || 'VP-264025';
@@ -223,10 +271,17 @@ function loadQRDetails() {
         document.getElementById('qr-visitor-status').textContent = visitor.status;
         
         const statusBadge = document.getElementById('qr-visitor-status');
-        statusBadge.className = 'status-chip ' + visitor.status.toLowerCase();
+        if (statusBadge) {
+            statusBadge.className = 'status-chip ' + visitor.status.toLowerCase();
+        }
         
         if (visitor.photo) {
             document.getElementById('qr-visitor-photo').src = visitor.photo;
+        }
+
+        const qrImg = document.getElementById('qr-code-img');
+        if (qrImg) {
+            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(visitor.id)}`;
         }
 
         // Action links

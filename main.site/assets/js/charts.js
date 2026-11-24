@@ -199,23 +199,61 @@ function initReceptionistCharts() {
     const statusCtx = document.getElementById('receptionStatusChart');
     if (statusCtx) {
         if (activeCharts['receptionStatus']) activeCharts['receptionStatus'].destroy();
+
+        // Calculate dynamic visitor metrics if available in localStorage
+        let insideCount = 0, expectedCount = 0, completedCount = 0;
+        try {
+            const visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
+            if (visitors && visitors.length > 0) {
+                insideCount = visitors.filter(v => v.status === 'Inside').length;
+                expectedCount = visitors.filter(v => v.status === 'Approved' || v.status === 'Pending').length;
+                completedCount = visitors.filter(v => v.status === 'Exited').length;
+            }
+        } catch (e) {
+            console.warn('Could not read visitors for chart metrics:', e);
+        }
+
+        // Use live counts if present, else default demo values
+        const chartData = (insideCount + expectedCount + completedCount > 0)
+            ? [insideCount, expectedCount, completedCount]
+            : [2, 3, 1];
+
         activeCharts['receptionStatus'] = new Chart(statusCtx, {
             type: 'doughnut',
             data: {
-                labels: ['Checked In', 'Expected', 'Completed'],
+                labels: ['Inside Campus', 'Expected / Pending', 'Completed / Exited'],
                 datasets: [{
-                    data: [28, 42, 35],
+                    data: chartData,
                     backgroundColor: [colors.primary, colors.warning, colors.success],
-                    borderWidth: 0
+                    borderWidth: 0,
+                    hoverOffset: 4
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: {
-                    legend: { position: 'bottom', labels: { color: colors.text, boxWidth: 12 } }
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: colors.text,
+                            boxWidth: 12,
+                            padding: 12,
+                            font: { size: 11, family: 'Inter, sans-serif' }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const total = context.dataset.data.reduce((a, b) => a + b, 0);
+                                const val = context.raw || 0;
+                                const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+                                return ` ${context.label}: ${val} (${pct}%)`;
+                            }
+                        }
+                    }
                 },
-                cutout: '70%'
+                cutout: '68%'
             }
         });
     }
@@ -260,4 +298,23 @@ function initSecurityCharts() {
             }
         });
     }
+}
+
+// Global auto-boot for all charts on DOM ready
+function bootAllAvailableCharts() {
+    if (typeof initAdminCharts === 'function' && (document.getElementById('visitorTrendChart') || document.getElementById('deptVisitorsChart') || document.getElementById('visitorStatusChart') || document.getElementById('gateTrafficChart'))) {
+        initAdminCharts();
+    }
+    if (typeof initReceptionistCharts === 'function' && (document.getElementById('hourlyVisitorsChart') || document.getElementById('receptionStatusChart'))) {
+        initReceptionistCharts();
+    }
+    if (typeof initSecurityCharts === 'function' && document.getElementById('securityTrafficChart')) {
+        initSecurityCharts();
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootAllAvailableCharts);
+} else {
+    bootAllAvailableCharts();
 }

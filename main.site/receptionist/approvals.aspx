@@ -24,6 +24,9 @@
         document.addEventListener('DOMContentLoaded', () => {
             loadApprovalsList();
         });
+        window.addEventListener('svpms:synced', () => {
+            loadApprovalsList();
+        });
 
         function loadApprovalsList() {
             const container = document.getElementById('reception-approvals-grid');

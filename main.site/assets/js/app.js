@@ -1,175 +1,270 @@
-/* svpms/assets/js/app.js */
+/* svpms/assets/js/app.js 
+ * Central API & Database Synchronization Engine for SVPMS
+ */
 
-document.addEventListener('DOMContentLoaded', () => {
-    // 1. Initialize Shared Visitor Database if not exists
-    initMockDatabase();
+(function () {
+    function getApiUrl(action) {
+        let base = 'api.ashx';
+        const path = window.location.pathname.toLowerCase();
+        if (path.includes('/admin/') || path.includes('/receptionist/') || path.includes('/security/') || path.includes('/visitor/')) {
+            base = '../api.ashx';
+        }
+        return action ? `${base}?action=${encodeURIComponent(action)}` : base;
+    }
 
-    // 2. Initialize Bootstrap Tooltips
-    const tooltipTriggerList = Array.from(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-    tooltipTriggerList.map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+    async function apiGet(action, params = {}) {
+        let url = getApiUrl(action);
+        const qs = new URLSearchParams(params).toString();
+        if (qs) url += (url.includes('?') ? '&' : '?') + qs;
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return await res.json();
+        } catch (err) {
+            console.warn('API GET [' + action + '] failed:', err);
+            return null;
+        }
+    }
 
-    // 3. Initialize AOS (Animate on Scroll)
-    if (typeof AOS !== 'undefined') {
-        AOS.init({
-            duration: 800,
-            once: true,
-            easing: 'ease-in-out'
+    async function apiPost(action, body = {}) {
+        const url = getApiUrl(action);
+        try {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return await res.json();
+        } catch (err) {
+            console.warn('API POST [' + action + '] failed:', err);
+            return null;
+        }
+    }
+
+    async function syncWithDatabase() {
+        try {
+            // 1. Sync Visitors
+            const visitors = await apiGet('get_visitors');
+            if (visitors && Array.isArray(visitors)) {
+                localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
+            }
+
+            // 2. Sync Employees
+            const employees = await apiGet('get_employees');
+            if (employees && Array.isArray(employees)) {
+                localStorage.setItem('svpms_employees', JSON.stringify(employees));
+            }
+
+            // 3. Sync Departments
+            const departments = await apiGet('get_departments');
+            if (departments && Array.isArray(departments)) {
+                localStorage.setItem('svpms_departments', JSON.stringify(departments));
+            }
+
+            // 4. Sync Buildings
+            const buildings = await apiGet('get_buildings');
+            if (buildings && Array.isArray(buildings)) {
+                localStorage.setItem('svpms_buildings', JSON.stringify(buildings));
+            }
+
+            // 5. Sync Gates
+            const gates = await apiGet('get_gates');
+            if (gates && Array.isArray(gates)) {
+                localStorage.setItem('svpms_gates', JSON.stringify(gates));
+            }
+
+            // 6. Sync Blacklist
+            const blacklist = await apiGet('get_blacklist');
+            if (blacklist && Array.isArray(blacklist)) {
+                localStorage.setItem('svpms_blacklist', JSON.stringify(blacklist));
+                const ids = blacklist.map(b => b.passId || b.id).filter(Boolean);
+                localStorage.setItem('svpms_blacklisted_ids', JSON.stringify(ids));
+            }
+
+            // 7. Sync KPIs if dashboard counters exist
+            const kpiData = await apiGet('get_kpis');
+            if (kpiData && kpiData.success) {
+                updateKpiDom(kpiData);
+            }
+
+            // 8. Populate dynamic dropdown options
+            populateDropdowns(employees, departments, buildings, gates);
+
+            // Notify UI
+            window.dispatchEvent(new CustomEvent('svpms:synced', { detail: { timestamp: new Date() } }));
+        } catch (e) {
+            console.warn('Sync failed:', e);
+        }
+    }
+
+    function updateKpiDom(k) {
+        const elToday = document.getElementById('kpi-today-visitors');
+        if (elToday) elToday.textContent = k.todayVisitors;
+
+        const elPending = document.getElementById('kpi-pending-approvals');
+        if (elPending) elPending.textContent = k.pendingApprovals;
+
+        const elInside = document.getElementById('kpi-visitors-inside');
+        if (elInside) elInside.textContent = k.visitorsInside;
+
+        const elTotal = document.getElementById('kpi-total-visitors');
+        if (elTotal) elTotal.textContent = k.totalVisitors;
+
+        const elCheckins = document.getElementById('kpi-today-checkins');
+        if (elCheckins) elCheckins.textContent = k.todayCheckins;
+
+        const elCheckouts = document.getElementById('kpi-today-checkouts');
+        if (elCheckouts) elCheckouts.textContent = k.todayCheckouts;
+
+        const elBl = document.getElementById('kpi-active-blacklist');
+        if (elBl) elBl.textContent = k.activeBlacklist;
+    }
+
+    function populateDropdowns(employees, departments, buildings, gates) {
+        // Populate Host Employee Dropdowns
+        const hostSelects = ['wHost', 'vHost', 'walkHost', 'pubHost'];
+        hostSelects.forEach(id => {
+            const sel = document.getElementById(id);
+            if (sel && employees && employees.length > 0) {
+                const curVal = sel.value;
+                sel.innerHTML = '<option value="">Choose Employee Host...</option>';
+                employees.forEach(emp => {
+                    const opt = document.createElement('option');
+                    opt.value = emp.name;
+                    opt.textContent = `${emp.name} (${emp.department || 'Staff'})`;
+                    if (emp.name === curVal) opt.selected = true;
+                    sel.appendChild(opt);
+                });
+            }
+        });
+
+        // Populate Department Dropdowns
+        const deptSelects = ['wDept', 'vDept', 'pubDept', 'empDept', 'editEmpDept'];
+        deptSelects.forEach(id => {
+            const sel = document.getElementById(id);
+            if (sel && departments && departments.length > 0) {
+                const curVal = sel.value;
+                sel.innerHTML = '<option value="">Choose Department...</option>';
+                departments.forEach(dept => {
+                    const opt = document.createElement('option');
+                    opt.value = dept.name;
+                    opt.textContent = dept.name;
+                    if (dept.name === curVal) opt.selected = true;
+                    sel.appendChild(opt);
+                });
+            }
+        });
+
+        // Populate Building Dropdowns
+        const bldgSelects = ['deptBuilding', 'editDeptBuilding', 'gateBuilding', 'editGateBuilding'];
+        bldgSelects.forEach(id => {
+            const sel = document.getElementById(id);
+            if (sel && buildings && buildings.length > 0) {
+                const curVal = sel.value;
+                sel.innerHTML = '<option value="">Choose Building...</option>';
+                buildings.forEach(b => {
+                    const opt = document.createElement('option');
+                    opt.value = b.name;
+                    opt.textContent = b.name;
+                    if (b.name === curVal) opt.selected = true;
+                    sel.appendChild(opt);
+                });
+            }
         });
     }
 
-    // 4. Auto-boot Charts based on loaded elements
-    if (typeof initAdminCharts === 'function' && document.getElementById('visitorTrendChart')) {
-        initAdminCharts();
-    }
-    if (typeof initReceptionistCharts === 'function' && document.getElementById('hourlyVisitorsChart')) {
-        initReceptionistCharts();
-    }
-    if (typeof initSecurityCharts === 'function' && document.getElementById('securityTrafficChart')) {
-        initSecurityCharts();
-    }
-});
+    // Expose SVPMS namespace
+    window.SVPMS = {
+        getApiUrl,
+        apiGet,
+        apiPost,
+        syncWithDatabase
+    };
 
-function initMockDatabase() {
-    // Check if visitors data needs migration (contains old English names) or is missing
-    const existing = localStorage.getItem('svpms_visitors');
-    const hasOldData = existing && (existing.includes('John Doe') || existing.includes('Sarah Jenkins') || existing.includes('Alice Smith'));
-
-    if (!existing || hasOldData) {
-        const dummyVisitors = [
-            {
-                id: 'VP-264025',
-                name: 'Aarav Patel',
-                email: 'aarav.patel@tata.com',
-                phone: '+91 98765 01234',
-                company: 'Tata Consultancy Services',
-                host: 'Dr. Priya Sharma',
-                department: 'Information Technology',
-                purpose: 'System Maintenance Integration',
-                date: new Date().toISOString().split('T')[0],
-                time: '10:00 AM',
-                status: 'Approved',
-                photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
-                idProof: 'https://placehold.co/400x250/2563eb/ffffff?text=Aarav+Patel+ID+Card',
-                entryTime: '',
-                exitTime: ''
-            },
-            {
-                id: 'VP-264026',
-                name: 'Ananya Iyer',
-                email: 'ananya.iyer@infosys.com',
-                phone: '+91 98765 05678',
-                company: 'Infosys Technologies',
-                host: 'Arjun Mehta',
-                department: 'Human Resources',
-                purpose: 'Recruitment Interview Panel',
-                date: new Date().toISOString().split('T')[0],
-                time: '11:30 AM',
-                status: 'Pending',
-                photo: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
-                idProof: 'https://placehold.co/400x250/2563eb/ffffff?text=Ananya+Iyer+ID+Card',
-                entryTime: '',
-                exitTime: ''
-            },
-            {
-                id: 'VP-264027',
-                name: 'Rohan Verma',
-                email: 'rohan.verma@wipro.com',
-                phone: '+91 98765 09112',
-                company: 'Wipro Technologies',
-                host: 'Capt. Devendra Rathore',
-                department: 'Administration',
-                purpose: 'Gate Access CCTV Inspection',
-                date: new Date().toISOString().split('T')[0],
-                time: '09:00 AM',
-                status: 'Inside',
-                photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
-                idProof: 'https://placehold.co/400x250/2563eb/ffffff?text=Rohan+Verma+ID+Card',
-                entryTime: '09:12 AM',
-                exitTime: ''
-            },
-            {
-                id: 'VP-264028',
-                name: 'Sneha Kulkarni',
-                email: 'sneha.k@reliance.com',
-                phone: '+91 98765 03456',
-                company: 'Reliance Industries',
-                host: 'Prof. Anand Kulkarni',
-                department: 'Academics',
-                purpose: 'Guest Lecture in Data Science',
-                date: new Date().toISOString().split('T')[0],
-                time: '08:30 AM',
-                status: 'Exited',
-                photo: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
-                idProof: 'https://placehold.co/400x250/2563eb/ffffff?text=Sneha+Kulkarni+ID+Card',
-                entryTime: '08:28 AM',
-                exitTime: '10:45 AM'
-            },
-            {
-                id: 'VP-264029',
-                name: 'Deepak Malhotra',
-                email: 'deepak.malhotra@spam.com',
-                phone: '+91 98765 07890',
-                company: 'Independent Freelance',
-                host: 'Unknown',
-                department: 'Information Technology',
-                purpose: 'Intrusion Investigation',
-                date: new Date().toISOString().split('T')[0],
-                time: '02:00 PM',
-                status: 'Pending',
-                photo: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
-                idProof: 'https://placehold.co/400x250/2563eb/ffffff?text=Deepak+Malhotra+ID+Card',
-                entryTime: '',
-                exitTime: ''
+    window.approveVisitor = async function (visitorId, refresh = true) {
+        if (window.SVPMS && window.SVPMS.apiPost) {
+            await window.SVPMS.apiPost('update_visitor_status', { id: visitorId, status: 'Approved' });
+        }
+        let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
+        const idx = visitors.findIndex(v => v.id === visitorId);
+        if (idx !== -1) {
+            visitors[idx].status = 'Approved';
+            localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
+            if (typeof showSuccessToast === 'function') {
+                showSuccessToast(`Visitor ${visitors[idx].name} approved.`);
             }
-        ];
-        
-        localStorage.setItem('svpms_visitors', JSON.stringify(dummyVisitors));
-    }
+        }
+        if (refresh) {
+            setTimeout(() => location.reload(), 1000);
+        }
+    };
 
-    // Pre-populate system blacklist if not exists
-    if (!localStorage.getItem('svpms_blacklisted_ids')) {
-        const dummyBlacklist = ['VP-264029', 'VP-999999'];
-        localStorage.setItem('svpms_blacklisted_ids', JSON.stringify(dummyBlacklist));
-    }
+    window.rejectVisitor = function (visitorId, refresh = true) {
+        Swal.fire({
+            title: 'Reject Visit Request',
+            text: 'Provide a reason for rejecting this visiting request:',
+            input: 'text',
+            inputPlaceholder: 'Reason for rejection...',
+            showCancelButton: true,
+            confirmButtonColor: '#EF4444',
+            cancelButtonColor: '#E2E8F0',
+            confirmButtonText: 'Confirm Reject',
+            customClass: {
+                cancelButton: 'text-dark'
+            },
+            inputValidator: (value) => {
+                if (!value) {
+                    return 'You need to write a reason!';
+                }
+            }
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                if (window.SVPMS && window.SVPMS.apiPost) {
+                    await window.SVPMS.apiPost('update_visitor_status', { id: visitorId, status: 'Rejected' });
+                }
+                let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
+                const idx = visitors.findIndex(v => v.id === visitorId);
+                if (idx !== -1) {
+                    visitors[idx].status = 'Rejected';
+                    localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
+                    if (typeof showSuccessToast === 'function') {
+                        showSuccessToast('Visitor request rejected.');
+                    }
+                }
+                if (refresh) {
+                    setTimeout(() => location.reload(), 1000);
+                }
+            }
+        });
+    };
 
-    // Pre-populate Employees CRUD database
-    if (!localStorage.getItem('svpms_employees')) {
-        const dummyEmployees = [
-            { id: 'EMP-2084', name: 'Dr. Priya Sharma', email: 'priya.sharma@college.edu', department: 'Information Technology', status: 'Active' },
-            { id: 'EMP-2085', name: 'Arjun Mehta', email: 'arjun.mehta@college.edu', department: 'Human Resources', status: 'Active' },
-            { id: 'EMP-2086', name: 'Prof. Anand Kulkarni', email: 'anand.kulkarni@college.edu', department: 'Academics & Research', status: 'Active' },
-            { id: 'EMP-2087', name: 'Capt. Devendra Rathore', email: 'devendra.rathore@college.edu', department: 'Administration', status: 'Active' }
-        ];
-        localStorage.setItem('svpms_employees', JSON.stringify(dummyEmployees));
-    }
+    document.addEventListener('DOMContentLoaded', () => {
+        // Perform live sync with MySQL dotnet database
+        syncWithDatabase();
 
-    // Pre-populate Departments CRUD database
-    if (!localStorage.getItem('svpms_departments')) {
-        const dummyDepartments = [
-            { code: 'DEPT-10', name: 'Information Technology', hostCount: 12, building: 'Main Block A', status: 'Active' },
-            { code: 'DEPT-11', name: 'Human Resources', hostCount: 8, building: 'Admin Block B', status: 'Active' },
-            { code: 'DEPT-12', name: 'Finance & Accounts', hostCount: 5, building: 'Main Block A', status: 'Active' }
-        ];
-        localStorage.setItem('svpms_departments', JSON.stringify(dummyDepartments));
-    }
+        // Initialize Bootstrap Tooltips
+        const tooltipTriggerList = Array.from(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
 
-    // Pre-populate Buildings CRUD database
-    if (!localStorage.getItem('svpms_buildings')) {
-        const dummyBuildings = [
-            { code: 'BLDG-01', name: 'Main Admin Block A', departments: 'Finance, IT, Reception', gatesCount: 2, status: 'Active' },
-            { code: 'BLDG-02', name: 'Science & Lab Block B', departments: 'Biotechnology, Chemistry', gatesCount: 3, status: 'Active' },
-            { code: 'BLDG-03', name: 'Auditorium Wing C', departments: 'Academics', gatesCount: 1, status: 'Active' }
-        ];
-        localStorage.setItem('svpms_buildings', JSON.stringify(dummyBuildings));
-    }
+        // Initialize AOS
+        if (typeof AOS !== 'undefined') {
+            AOS.init({
+                duration: 800,
+                once: true,
+                easing: 'ease-in-out'
+            });
+        }
 
-    // Pre-populate Gates CRUD database
-    if (!localStorage.getItem('svpms_gates')) {
-        const dummyGates = [
-            { code: 'GATE-101', name: 'Main Entrance Gate A', building: 'Admin Block A', roles: 'All Roles', status: 'Online' },
-            { code: 'GATE-102', name: 'North Service Gate B', building: 'Science Block B', roles: 'Staff & Visitors', status: 'Online' },
-            { code: 'GATE-103', name: 'VIP Gate C', building: 'Admin Block A', roles: 'VIP & Dignitaries', status: 'Online' }
-        ];
-        localStorage.setItem('svpms_gates', JSON.stringify(dummyGates));
-    }
-}
+        // Initialize charts if present
+        if (typeof initAdminCharts === 'function' && (document.getElementById('visitorTrendChart') || document.getElementById('deptVisitorsChart') || document.getElementById('visitorStatusChart') || document.getElementById('gateTrafficChart'))) {
+            initAdminCharts();
+        }
+        if (typeof initReceptionistCharts === 'function' && (document.getElementById('hourlyVisitorsChart') || document.getElementById('receptionStatusChart'))) {
+            initReceptionistCharts();
+        }
+        if (typeof initSecurityCharts === 'function' && document.getElementById('securityTrafficChart')) {
+            initSecurityCharts();
+        }
+    });
+})();

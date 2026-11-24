@@ -15,7 +15,35 @@ function getPathPrefix() {
     return './';
 }
 
-function login(email, password) {
+async function login(email, password) {
+    const prefix = getPathPrefix();
+    try {
+        const res = await fetch(prefix + 'api.ashx?action=login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: email.trim(), password: password })
+        });
+        const data = await res.json();
+        if (data && data.success) {
+            localStorage.setItem('svpms_logged_in', 'true');
+            localStorage.setItem('svpms_role', data.role);
+            localStorage.setItem('svpms_email', data.email);
+            localStorage.setItem('svpms_name', data.fullName);
+            localStorage.setItem('svpms_username', data.username);
+
+            if (data.role === 'admin') {
+                window.location.href = prefix + 'admin/dashboard.aspx';
+            } else if (data.role.includes('reception')) {
+                window.location.href = prefix + 'receptionist/dashboard.aspx';
+            } else if (data.role.includes('security')) {
+                window.location.href = prefix + 'security/dashboard.aspx';
+            }
+            return true;
+        }
+    } catch (e) {
+        console.warn('API login check fallback', e);
+    }
+
     const user = DEMO_USERS[email.toLowerCase().trim()];
     if (user && user.password === password) {
         localStorage.setItem('svpms_logged_in', 'true');
@@ -23,7 +51,6 @@ function login(email, password) {
         localStorage.setItem('svpms_email', email);
         localStorage.setItem('svpms_name', user.name);
         
-        const prefix = getPathPrefix();
         // Redirect to respective dashboard .aspx
         if (user.role === 'admin') {
             window.location.href = prefix + 'admin/dashboard.aspx';
@@ -38,12 +65,17 @@ function login(email, password) {
 }
 
 function logout() {
+    const prefix = getPathPrefix();
+    try {
+        fetch(prefix + 'api.ashx?action=logout');
+    } catch (e) { }
+
     localStorage.removeItem('svpms_logged_in');
     localStorage.removeItem('svpms_role');
     localStorage.removeItem('svpms_email');
     localStorage.removeItem('svpms_name');
+    localStorage.removeItem('svpms_username');
     
-    const prefix = getPathPrefix();
     window.location.href = prefix + 'login.aspx';
 }
 
@@ -56,8 +88,9 @@ function checkSession() {
     const segments = path.split('/').filter(Boolean);
     const lastSegment = segments.length > 0 ? segments[segments.length - 1].replace(/\.(aspx|html)$/, '') : '';
 
-    // Skip check for login, index, Default, forgot password, error pages, and visitor portal
+    // Skip check for login, register, index, Default, forgot password, error pages, and visitor portal
     const isPublicPage = lastSegment === 'login' ||
+                         lastSegment === 'register' ||
                          lastSegment === 'index' ||
                          lastSegment === 'default' ||
                          lastSegment === '' ||

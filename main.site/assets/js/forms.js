@@ -33,11 +33,11 @@
             feedback = input.nextElementSibling;
         }
 
-        // 2. Inside form-floating parent or input-group
+        // 2. Inside form-floating parent, input-group, or position-relative wrapper
         if (!feedback && input.parentElement) {
-            feedback = input.parentElement.querySelector('.invalid-feedback');
-            // If parent is input-group or form-floating, look for feedback as sibling of parent if not inside
-            if (!feedback && (input.parentElement.classList.contains('input-group') || input.parentElement.classList.contains('form-floating'))) {
+            feedback = input.parentElement.querySelector(':scope > .invalid-feedback');
+            // If parent is input-group or position-relative or form-floating, look for feedback as sibling of parent
+            if (!feedback && (input.parentElement.classList.contains('input-group') || input.parentElement.classList.contains('form-floating') || input.parentElement.classList.contains('position-relative'))) {
                 const parentSibling = input.parentElement.nextElementSibling;
                 if (parentSibling && parentSibling.classList.contains('invalid-feedback')) {
                     feedback = parentSibling;
@@ -50,6 +50,10 @@
             feedback = document.createElement('div');
             feedback.className = 'invalid-feedback';
             input.parentElement.appendChild(feedback);
+        }
+
+        if (feedback && !feedback.dataset.defaultMsg && feedback.textContent.trim()) {
+            feedback.dataset.defaultMsg = feedback.textContent.trim();
         }
 
         return feedback;
@@ -76,6 +80,13 @@
 
         // Required check
         if (isRequired && !val) {
+            if (input.hasAttribute('data-error-message')) {
+                return input.getAttribute('data-error-message');
+            }
+            const feedback = getOrCreateFeedback(input);
+            if (feedback && feedback.dataset.defaultMsg) {
+                return feedback.dataset.defaultMsg;
+            }
             if (type.startsWith('select') || input.tagName === 'SELECT') {
                 return 'Please select an option from the list.';
             }
@@ -182,7 +193,15 @@
      * Validates a single input field, updating classes and message
      */
     function validateField(input, triggerShake = false) {
-        if (!input || input.disabled || input.readOnly || input.type === 'hidden') {
+        if (!input || input.disabled || input.type === 'hidden') {
+            return true;
+        }
+
+        // Allow datepicker/timepicker inputs even if flatpickr set readOnly
+        const isFlatpickr = input.classList.contains('datepicker-premium') ||
+                            input.classList.contains('timepicker-premium') ||
+                            input.classList.contains('flatpickr-input');
+        if (input.readOnly && !isFlatpickr) {
             return true;
         }
 
@@ -501,17 +520,35 @@
      */
     function initDatepickers() {
         if (typeof flatpickr !== 'undefined') {
-            flatpickr('.datepicker-premium', {
+            // Standard forward-looking datepickers (e.g. visitor pre-booking)
+            flatpickr('.datepicker-premium:not(.incident-datepicker):not([data-date-mode="past"])', {
                 dateFormat: 'Y-m-d',
                 minDate: 'today',
-                disableMobile: true
+                disableMobile: true,
+                onChange: function(selectedDates, dateStr, instance) {
+                    validateField(instance.element, false);
+                }
+            });
+
+            // Past/current datepickers for incident logging or historical logs
+            flatpickr('.datepicker-premium.incident-datepicker, .datepicker-premium[data-date-mode="past"]', {
+                dateFormat: 'Y-m-d',
+                maxDate: 'today',
+                defaultDate: 'today',
+                disableMobile: true,
+                onChange: function(selectedDates, dateStr, instance) {
+                    validateField(instance.element, false);
+                }
             });
 
             flatpickr('.timepicker-premium', {
                 enableTime: true,
                 noCalendar: true,
                 dateFormat: 'H:i',
-                disableMobile: true
+                disableMobile: true,
+                onChange: function(selectedDates, dateStr, instance) {
+                    validateField(instance.element, false);
+                }
             });
         }
     }

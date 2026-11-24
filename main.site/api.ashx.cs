@@ -1,0 +1,992 @@
+using System;
+using System.Data;
+using System.IO;
+using System.Web;
+using System.Web.SessionState;
+using MySqlConnector;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace main.site
+{
+    public class ApiHandler : IHttpHandler, IRequiresSessionState
+    {
+        public bool IsReusable => false;
+
+        public void ProcessRequest(HttpContext context)
+        {
+            context.Response.ContentType = "application/json; charset=utf-8";
+            context.Response.AddHeader("Access-Control-Allow-Origin", "*");
+            context.Response.AddHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+            context.Response.AddHeader("Access-Control-Allow-Headers", "Content-Type");
+
+            if (context.Request.HttpMethod == "OPTIONS")
+            {
+                context.Response.StatusCode = 200;
+                return;
+            }
+
+            string action = context.Request.QueryString["action"] ?? "";
+            
+            // Read JSON body if available
+            JObject body = null;
+            if (context.Request.HttpMethod == "POST")
+            {
+                try
+                {
+                    using (var reader = new StreamReader(context.Request.InputStream))
+                    {
+                        string raw = reader.ReadToEnd();
+                        if (!string.IsNullOrWhiteSpace(raw))
+                        {
+                            body = JObject.Parse(raw);
+                            if (string.IsNullOrEmpty(action) && body["action"] != null)
+                            {
+                                action = body["action"].ToString();
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            try
+            {
+                switch (action.ToLower())
+                {
+                    case "get_kpis":
+                        HandleGetKpis(context);
+                        break;
+
+                    case "get_employees":
+                        HandleGetEmployees(context);
+                        break;
+
+                    case "save_employee":
+                        HandleSaveEmployee(context, body);
+                        break;
+
+                    case "delete_employee":
+                        HandleDeleteEmployee(context, body);
+                        break;
+
+                    case "get_departments":
+                        HandleGetDepartments(context);
+                        break;
+
+                    case "save_department":
+                        HandleSaveDepartment(context, body);
+                        break;
+
+                    case "delete_department":
+                        HandleDeleteDepartment(context, body);
+                        break;
+
+                    case "get_buildings":
+                        HandleGetBuildings(context);
+                        break;
+
+                    case "save_building":
+                        HandleSaveBuilding(context, body);
+                        break;
+
+                    case "delete_building":
+                        HandleDeleteBuilding(context, body);
+                        break;
+
+                    case "get_gates":
+                        HandleGetGates(context);
+                        break;
+
+                    case "save_gate":
+                        HandleSaveGate(context, body);
+                        break;
+
+                    case "delete_gate":
+                        HandleDeleteGate(context, body);
+                        break;
+
+                    case "get_visitors":
+                        HandleGetVisitors(context);
+                        break;
+
+                    case "get_visitor_by_id":
+                        HandleGetVisitorById(context);
+                        break;
+
+                    case "register_visitor":
+                        HandleRegisterVisitor(context, body);
+                        break;
+
+                    case "update_visitor_status":
+                        HandleUpdateVisitorStatus(context, body);
+                        break;
+
+                    case "edit_visitor":
+                        HandleEditVisitor(context, body);
+                        break;
+
+                    case "verify_pass":
+                        HandleVerifyPass(context);
+                        break;
+
+                    case "gate_checkin":
+                        HandleGateCheckin(context, body);
+                        break;
+
+                    case "gate_checkout":
+                        HandleGateCheckout(context, body);
+                        break;
+
+                    case "get_logs":
+                        HandleGetLogs(context);
+                        break;
+
+                    case "get_blacklist":
+                        HandleGetBlacklist(context);
+                        break;
+
+                    case "add_blacklist":
+                        HandleAddBlacklist(context, body);
+                        break;
+
+                    case "revoke_blacklist":
+                        HandleRevokeBlacklist(context, body);
+                        break;
+
+                    case "get_incidents":
+                        HandleGetIncidents(context);
+                        break;
+
+                    case "save_incident":
+                        HandleSaveIncident(context, body);
+                        break;
+
+                    case "get_options":
+                        HandleGetOptions(context);
+                        break;
+
+                    case "login":
+                        HandleLogin(context, body);
+                        break;
+
+                    case "register_user":
+                        HandleRegisterUser(context, body);
+                        break;
+
+                    case "logout":
+                        context.Session.Clear();
+                        context.Session.Abandon();
+                        SendJson(context, new { success = true, message = "Logged out" });
+                        break;
+
+                    default:
+                        SendJson(context, new { success = false, message = "Unknown action: " + action });
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                SendJson(context, new { success = false, message = ex.Message, detail = ex.ToString() });
+            }
+        }
+
+        #region KPI Handlers
+        private void HandleGetKpis(HttpContext context)
+        {
+            string totalVisitors = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors")?.ToString() ?? "0";
+            string todayVisitors = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors WHERE VisitDate = CURDATE()")?.ToString() ?? "0";
+            string pendingApprovals = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors WHERE Status = 'Pending'")?.ToString() ?? "0";
+            string visitorsInside = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors WHERE Status = 'Inside'")?.ToString() ?? "0";
+            string totalEmployees = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Employees")?.ToString() ?? "0";
+            string totalGates = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Gates")?.ToString() ?? "0";
+            string activeBlacklist = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Blacklist WHERE Status = 'Active'")?.ToString() ?? "0";
+            string todayCheckins = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_VisitorLogs WHERE ScanType = 'Check-In' AND DATE(ScanTimestamp) = CURDATE()")?.ToString() ?? "0";
+            string todayCheckouts = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_VisitorLogs WHERE ScanType = 'Check-Out' AND DATE(ScanTimestamp) = CURDATE()")?.ToString() ?? "0";
+
+            SendJson(context, new
+            {
+                success = true,
+                totalVisitors = Convert.ToInt32(totalVisitors),
+                todayVisitors = Convert.ToInt32(todayVisitors),
+                pendingApprovals = Convert.ToInt32(pendingApprovals),
+                visitorsInside = Convert.ToInt32(visitorsInside),
+                totalEmployees = Convert.ToInt32(totalEmployees),
+                totalGates = Convert.ToInt32(totalGates),
+                activeBlacklist = Convert.ToInt32(activeBlacklist),
+                todayCheckins = Convert.ToInt32(todayCheckins),
+                todayCheckouts = Convert.ToInt32(todayCheckouts)
+            });
+        }
+        #endregion
+
+        #region Employees
+        private void HandleGetEmployees(HttpContext context)
+        {
+            string sql = @"
+                SELECT e.EmployeeId, e.EmployeeCode AS id, e.FullName AS name, e.Email AS email, 
+                       e.Phone AS phone, e.DepartmentId, COALESCE(d.DepartmentName, 'General') AS department, 
+                       e.Status AS status
+                FROM tbl_Employees e
+                LEFT JOIN tbl_Departments d ON e.DepartmentId = d.DepartmentId
+                ORDER BY e.EmployeeId ASC";
+
+            DataTable dt = DbHelper.ExecuteQuery(sql);
+            SendJson(context, dt);
+        }
+
+        private void HandleSaveEmployee(HttpContext context, JObject body)
+        {
+            string code = body?["id"]?.ToString() ?? body?["code"]?.ToString() ?? "";
+            string name = body?["name"]?.ToString() ?? "";
+            string email = body?["email"]?.ToString() ?? "";
+            string phone = body?["phone"]?.ToString() ?? "";
+            string deptName = body?["department"]?.ToString() ?? "";
+            string status = body?["status"]?.ToString() ?? "Active";
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                SendJson(context, new { success = false, message = "Employee name is required" });
+                return;
+            }
+
+            int deptId = 1;
+            if (!string.IsNullOrEmpty(deptName))
+            {
+                object dId = DbHelper.ExecuteScalar("SELECT DepartmentId FROM tbl_Departments WHERE LOWER(DepartmentName) = LOWER(@name) LIMIT 1", new MySqlParameter("@name", deptName));
+                if (dId != null) deptId = Convert.ToInt32(dId);
+            }
+
+            if (string.IsNullOrEmpty(code))
+            {
+                code = "EMP-" + new Random().Next(2090, 9999);
+            }
+
+            // Check if exists
+            object existing = DbHelper.ExecuteScalar("SELECT EmployeeId FROM tbl_Employees WHERE EmployeeCode = @code LIMIT 1", new MySqlParameter("@code", code));
+            if (existing != null)
+            {
+                string update = "UPDATE tbl_Employees SET FullName = @name, Email = @email, Phone = @phone, DepartmentId = @deptId, Status = @status WHERE EmployeeCode = @code";
+                DbHelper.ExecuteNonQuery(update,
+                    new MySqlParameter("@name", name),
+                    new MySqlParameter("@email", email),
+                    new MySqlParameter("@phone", phone),
+                    new MySqlParameter("@deptId", deptId),
+                    new MySqlParameter("@status", status),
+                    new MySqlParameter("@code", code));
+            }
+            else
+            {
+                string insert = "INSERT INTO tbl_Employees (EmployeeCode, FullName, Email, Phone, DepartmentId, Status) VALUES (@code, @name, @email, @phone, @deptId, @status)";
+                DbHelper.ExecuteNonQuery(insert,
+                    new MySqlParameter("@code", code),
+                    new MySqlParameter("@name", name),
+                    new MySqlParameter("@email", email),
+                    new MySqlParameter("@phone", phone),
+                    new MySqlParameter("@deptId", deptId),
+                    new MySqlParameter("@status", status));
+            }
+
+            SendJson(context, new { success = true, id = code, message = "Employee saved successfully" });
+        }
+
+        private void HandleDeleteEmployee(HttpContext context, JObject body)
+        {
+            string code = body?["id"]?.ToString() ?? context.Request.QueryString["id"] ?? "";
+            DbHelper.ExecuteNonQuery("DELETE FROM tbl_Employees WHERE EmployeeCode = @code", new MySqlParameter("@code", code));
+            SendJson(context, new { success = true, message = "Employee deleted" });
+        }
+        #endregion
+
+        #region Departments
+        private void HandleGetDepartments(HttpContext context)
+        {
+            string sql = @"
+                SELECT d.DepartmentId, d.DepartmentCode AS id, d.DepartmentName AS name, 
+                       d.BuildingId, COALESCE(b.BuildingName, 'Admin Block A') AS building, 
+                       d.Status AS status,
+                       (SELECT COUNT(*) FROM tbl_Employees e WHERE e.DepartmentId = d.DepartmentId) AS employeeCount
+                FROM tbl_Departments d
+                LEFT JOIN tbl_Buildings b ON d.BuildingId = b.BuildingId
+                ORDER BY d.DepartmentId ASC";
+
+            DataTable dt = DbHelper.ExecuteQuery(sql);
+            SendJson(context, dt);
+        }
+
+        private void HandleSaveDepartment(HttpContext context, JObject body)
+        {
+            string code = body?["id"]?.ToString() ?? "";
+            string name = body?["name"]?.ToString() ?? "";
+            string building = body?["building"]?.ToString() ?? "";
+            string status = body?["status"]?.ToString() ?? "Active";
+
+            int bldgId = 1;
+            if (!string.IsNullOrEmpty(building))
+            {
+                object bObj = DbHelper.ExecuteScalar("SELECT BuildingId FROM tbl_Buildings WHERE LOWER(BuildingName) = LOWER(@name) LIMIT 1", new MySqlParameter("@name", building));
+                if (bObj != null) bldgId = Convert.ToInt32(bObj);
+            }
+
+            if (string.IsNullOrEmpty(code))
+            {
+                code = "DEPT-" + new Random().Next(20, 99);
+            }
+
+            object existing = DbHelper.ExecuteScalar("SELECT DepartmentId FROM tbl_Departments WHERE DepartmentCode = @code LIMIT 1", new MySqlParameter("@code", code));
+            if (existing != null)
+            {
+                DbHelper.ExecuteNonQuery("UPDATE tbl_Departments SET DepartmentName = @name, BuildingId = @bId, Status = @status WHERE DepartmentCode = @code",
+                    new MySqlParameter("@name", name),
+                    new MySqlParameter("@bId", bldgId),
+                    new MySqlParameter("@status", status),
+                    new MySqlParameter("@code", code));
+            }
+            else
+            {
+                DbHelper.ExecuteNonQuery("INSERT INTO tbl_Departments (DepartmentCode, DepartmentName, BuildingId, Status) VALUES (@code, @name, @bId, @status)",
+                    new MySqlParameter("@code", code),
+                    new MySqlParameter("@name", name),
+                    new MySqlParameter("@bId", bldgId),
+                    new MySqlParameter("@status", status));
+            }
+
+            SendJson(context, new { success = true, id = code });
+        }
+
+        private void HandleDeleteDepartment(HttpContext context, JObject body)
+        {
+            string code = body?["id"]?.ToString() ?? context.Request.QueryString["id"] ?? "";
+            DbHelper.ExecuteNonQuery("DELETE FROM tbl_Departments WHERE DepartmentCode = @code", new MySqlParameter("@code", code));
+            SendJson(context, new { success = true });
+        }
+        #endregion
+
+        #region Buildings
+        private void HandleGetBuildings(HttpContext context)
+        {
+            string sql = @"
+                SELECT BuildingId, BuildingCode AS id, BuildingName AS name, Departments AS departments, 
+                       GatesCount AS gatesCount, Status AS status
+                FROM tbl_Buildings
+                ORDER BY BuildingId ASC";
+
+            DataTable dt = DbHelper.ExecuteQuery(sql);
+            SendJson(context, dt);
+        }
+
+        private void HandleSaveBuilding(HttpContext context, JObject body)
+        {
+            string code = body?["id"]?.ToString() ?? "";
+            string name = body?["name"]?.ToString() ?? "";
+            string departments = body?["departments"]?.ToString() ?? "";
+            int gatesCount = Convert.ToInt32(body?["gatesCount"]?.ToString() ?? "1");
+            string status = body?["status"]?.ToString() ?? "Active";
+
+            if (string.IsNullOrEmpty(code)) code = "BLDG-" + new Random().Next(10, 99);
+
+            object existing = DbHelper.ExecuteScalar("SELECT BuildingId FROM tbl_Buildings WHERE BuildingCode = @code LIMIT 1", new MySqlParameter("@code", code));
+            if (existing != null)
+            {
+                DbHelper.ExecuteNonQuery("UPDATE tbl_Buildings SET BuildingName = @name, Departments = @dept, GatesCount = @gc, Status = @status WHERE BuildingCode = @code",
+                    new MySqlParameter("@name", name),
+                    new MySqlParameter("@dept", departments),
+                    new MySqlParameter("@gc", gatesCount),
+                    new MySqlParameter("@status", status),
+                    new MySqlParameter("@code", code));
+            }
+            else
+            {
+                DbHelper.ExecuteNonQuery("INSERT INTO tbl_Buildings (BuildingCode, BuildingName, Departments, GatesCount, Status) VALUES (@code, @name, @dept, @gc, @status)",
+                    new MySqlParameter("@code", code),
+                    new MySqlParameter("@name", name),
+                    new MySqlParameter("@dept", departments),
+                    new MySqlParameter("@gc", gatesCount),
+                    new MySqlParameter("@status", status));
+            }
+
+            SendJson(context, new { success = true, id = code });
+        }
+
+        private void HandleDeleteBuilding(HttpContext context, JObject body)
+        {
+            string code = body?["id"]?.ToString() ?? context.Request.QueryString["id"] ?? "";
+            DbHelper.ExecuteNonQuery("DELETE FROM tbl_Buildings WHERE BuildingCode = @code", new MySqlParameter("@code", code));
+            SendJson(context, new { success = true });
+        }
+        #endregion
+
+        #region Gates
+        private void HandleGetGates(HttpContext context)
+        {
+            string sql = @"
+                SELECT g.GateId, g.GateCode AS id, g.GateName AS name, 
+                       g.BuildingId, COALESCE(b.BuildingName, 'Main Complex') AS building, 
+                       g.AuthorizedRoles AS authorizedRoles, g.Status AS status
+                FROM tbl_Gates g
+                LEFT JOIN tbl_Buildings b ON g.BuildingId = b.BuildingId
+                ORDER BY g.GateId ASC";
+
+            DataTable dt = DbHelper.ExecuteQuery(sql);
+            SendJson(context, dt);
+        }
+
+        private void HandleSaveGate(HttpContext context, JObject body)
+        {
+            string code = body?["id"]?.ToString() ?? "";
+            string name = body?["name"]?.ToString() ?? "";
+            string building = body?["building"]?.ToString() ?? "";
+            string roles = body?["authorizedRoles"]?.ToString() ?? "All Roles";
+            string status = body?["status"]?.ToString() ?? "Online";
+
+            int bldgId = 1;
+            if (!string.IsNullOrEmpty(building))
+            {
+                object bObj = DbHelper.ExecuteScalar("SELECT BuildingId FROM tbl_Buildings WHERE LOWER(BuildingName) = LOWER(@name) LIMIT 1", new MySqlParameter("@name", building));
+                if (bObj != null) bldgId = Convert.ToInt32(bObj);
+            }
+
+            if (string.IsNullOrEmpty(code)) code = "GATE-" + new Random().Next(110, 999);
+
+            object existing = DbHelper.ExecuteScalar("SELECT GateId FROM tbl_Gates WHERE GateCode = @code LIMIT 1", new MySqlParameter("@code", code));
+            if (existing != null)
+            {
+                DbHelper.ExecuteNonQuery("UPDATE tbl_Gates SET GateName = @name, BuildingId = @bId, AuthorizedRoles = @roles, Status = @status WHERE GateCode = @code",
+                    new MySqlParameter("@name", name),
+                    new MySqlParameter("@bId", bldgId),
+                    new MySqlParameter("@roles", roles),
+                    new MySqlParameter("@status", status),
+                    new MySqlParameter("@code", code));
+            }
+            else
+            {
+                DbHelper.ExecuteNonQuery("INSERT INTO tbl_Gates (GateCode, GateName, BuildingId, AuthorizedRoles, Status) VALUES (@code, @name, @bId, @roles, @status)",
+                    new MySqlParameter("@code", code),
+                    new MySqlParameter("@name", name),
+                    new MySqlParameter("@bId", bldgId),
+                    new MySqlParameter("@roles", roles),
+                    new MySqlParameter("@status", status));
+            }
+
+            SendJson(context, new { success = true, id = code });
+        }
+
+        private void HandleDeleteGate(HttpContext context, JObject body)
+        {
+            string code = body?["id"]?.ToString() ?? context.Request.QueryString["id"] ?? "";
+            DbHelper.ExecuteNonQuery("DELETE FROM tbl_Gates WHERE GateCode = @code", new MySqlParameter("@code", code));
+            SendJson(context, new { success = true });
+        }
+        #endregion
+
+        #region Visitors
+        private void HandleGetVisitors(HttpContext context)
+        {
+            string filter = context.Request.QueryString["filter"] ?? "";
+            string sql = @"
+                SELECT v.VisitorId, v.PassId AS id, v.FullName AS name, v.Email AS email, v.Phone AS phone, 
+                       v.Company AS company, v.Purpose AS purpose, 
+                       v.HostEmployeeId, COALESCE(e.FullName, 'Front Desk') AS host, 
+                       v.DepartmentId, COALESCE(d.DepartmentName, 'General') AS department, 
+                       DATE_FORMAT(v.VisitDate, '%Y-%m-%d') AS date, 
+                       v.VisitTime AS time, v.Status AS status, 
+                       COALESCE(v.PhotoUrl, 'https://placehold.co/150x150/2563eb/ffffff?text=VP') AS photo, 
+                       COALESCE(v.IdProofUrl, 'https://placehold.co/400x250/2563eb/ffffff?text=Govt+ID') AS idProof, 
+                       v.QrToken AS qrToken, 
+                       DATE_FORMAT(v.EntryTime, '%H:%i') AS entryTime, 
+                       DATE_FORMAT(v.ExitTime, '%H:%i') AS exitTime,
+                       DATE_FORMAT(v.CreatedAt, '%Y-%m-%d %H:%i') AS createdAt
+                FROM tbl_Visitors v
+                LEFT JOIN tbl_Employees e ON v.HostEmployeeId = e.EmployeeId
+                LEFT JOIN tbl_Departments d ON v.DepartmentId = d.DepartmentId ";
+
+            if (filter == "today")
+            {
+                sql += " WHERE v.VisitDate = CURDATE() ";
+            }
+            else if (filter == "upcoming")
+            {
+                sql += " WHERE v.VisitDate > CURDATE() ";
+            }
+            else if (filter == "inside")
+            {
+                sql += " WHERE v.Status = 'Inside' ";
+            }
+            else if (filter == "pending")
+            {
+                sql += " WHERE v.Status = 'Pending' ";
+            }
+
+            sql += " ORDER BY v.VisitorId DESC";
+
+            DataTable dt = DbHelper.ExecuteQuery(sql);
+            SendJson(context, dt);
+        }
+
+        private void HandleGetVisitorById(HttpContext context)
+        {
+            string id = context.Request.QueryString["id"] ?? "";
+            string sql = @"
+                SELECT v.VisitorId, v.PassId AS id, v.FullName AS name, v.Email AS email, v.Phone AS phone, 
+                       v.Company AS company, v.Purpose AS purpose, 
+                       v.HostEmployeeId, COALESCE(e.FullName, 'Front Desk') AS host, 
+                       v.DepartmentId, COALESCE(d.DepartmentName, 'General') AS department, 
+                       DATE_FORMAT(v.VisitDate, '%Y-%m-%d') AS date, 
+                       v.VisitTime AS time, v.Status AS status, 
+                       COALESCE(v.PhotoUrl, 'https://placehold.co/150x150/2563eb/ffffff?text=VP') AS photo, 
+                       COALESCE(v.IdProofUrl, 'https://placehold.co/400x250/2563eb/ffffff?text=Govt+ID') AS idProof, 
+                       v.QrToken AS qrToken, 
+                       DATE_FORMAT(v.EntryTime, '%H:%i') AS entryTime, 
+                       DATE_FORMAT(v.ExitTime, '%H:%i') AS exitTime
+                FROM tbl_Visitors v
+                LEFT JOIN tbl_Employees e ON v.HostEmployeeId = e.EmployeeId
+                LEFT JOIN tbl_Departments d ON v.DepartmentId = d.DepartmentId
+                WHERE v.PassId = @id OR CAST(v.VisitorId AS CHAR) = @id
+                LIMIT 1";
+
+            DataTable dt = DbHelper.ExecuteQuery(sql, new MySqlParameter("@id", id));
+            if (dt.Rows.Count > 0)
+            {
+                SendJson(context, new { success = true, visitor = dt.Rows[0] });
+            }
+            else
+            {
+                SendJson(context, new { success = false, message = "Visitor not found" });
+            }
+        }
+
+        private void HandleRegisterVisitor(HttpContext context, JObject body)
+        {
+            string name = body?["name"]?.ToString() ?? "";
+            string email = body?["email"]?.ToString() ?? "";
+            string phone = body?["phone"]?.ToString() ?? "";
+            string company = body?["company"]?.ToString() ?? "";
+            string purpose = body?["purpose"]?.ToString() ?? "General Meeting";
+            string hostName = body?["host"]?.ToString() ?? "";
+            string deptName = body?["department"]?.ToString() ?? "";
+            string dateStr = body?["date"]?.ToString() ?? DateTime.Now.ToString("yyyy-MM-dd");
+            string timeStr = body?["time"]?.ToString() ?? DateTime.Now.ToString("hh:mm tt");
+            string status = body?["status"]?.ToString() ?? "Pending";
+            string photo = body?["photo"]?.ToString();
+            string idProof = body?["idProof"]?.ToString();
+
+            // Find host
+            int? hostId = null;
+            if (!string.IsNullOrEmpty(hostName))
+            {
+                object hObj = DbHelper.ExecuteScalar("SELECT EmployeeId FROM tbl_Employees WHERE LOWER(FullName) LIKE LOWER(@h) LIMIT 1", new MySqlParameter("@h", "%" + hostName + "%"));
+                if (hObj != null) hostId = Convert.ToInt32(hObj);
+            }
+
+            // Find dept
+            int? deptId = null;
+            if (!string.IsNullOrEmpty(deptName))
+            {
+                object dObj = DbHelper.ExecuteScalar("SELECT DepartmentId FROM tbl_Departments WHERE LOWER(DepartmentName) LIKE LOWER(@d) LIMIT 1", new MySqlParameter("@d", "%" + deptName + "%"));
+                if (dObj != null) deptId = Convert.ToInt32(dObj);
+            }
+
+            string passId = "VP-" + new Random().Next(264030, 999999);
+            string qrToken = "TOKEN-" + passId.Replace("-", "");
+
+            string insert = @"
+                INSERT INTO tbl_Visitors 
+                (PassId, FullName, Email, Phone, Company, Purpose, HostEmployeeId, DepartmentId, VisitDate, VisitTime, Status, PhotoUrl, IdProofUrl, QrToken)
+                VALUES 
+                (@passId, @name, @email, @phone, @company, @purpose, @hostId, @deptId, @vDate, @vTime, @status, @photo, @idProof, @token)";
+
+            DbHelper.ExecuteNonQuery(insert,
+                new MySqlParameter("@passId", passId),
+                new MySqlParameter("@name", name),
+                new MySqlParameter("@email", email),
+                new MySqlParameter("@phone", phone),
+                new MySqlParameter("@company", company),
+                new MySqlParameter("@purpose", purpose),
+                new MySqlParameter("@hostId", (object)hostId ?? DBNull.Value),
+                new MySqlParameter("@deptId", (object)deptId ?? DBNull.Value),
+                new MySqlParameter("@vDate", dateStr),
+                new MySqlParameter("@vTime", timeStr),
+                new MySqlParameter("@status", status),
+                new MySqlParameter("@photo", (object)photo ?? DBNull.Value),
+                new MySqlParameter("@idProof", (object)idProof ?? DBNull.Value),
+                new MySqlParameter("@token", qrToken));
+
+            SendJson(context, new { success = true, passId = passId, status = status, message = "Visitor pass registered successfully" });
+        }
+
+        private void HandleUpdateVisitorStatus(HttpContext context, JObject body)
+        {
+            string passId = body?["id"]?.ToString() ?? "";
+            string newStatus = body?["status"]?.ToString() ?? "";
+
+            if (string.IsNullOrEmpty(passId) || string.IsNullOrEmpty(newStatus))
+            {
+                SendJson(context, new { success = false, message = "Pass ID and new status required" });
+                return;
+            }
+
+            DbHelper.ExecuteNonQuery("UPDATE tbl_Visitors SET Status = @status WHERE PassId = @id",
+                new MySqlParameter("@status", newStatus),
+                new MySqlParameter("@id", passId));
+
+            SendJson(context, new { success = true, message = "Status updated to " + newStatus });
+        }
+
+        private void HandleEditVisitor(HttpContext context, JObject body)
+        {
+            string passId = body?["id"]?.ToString() ?? "";
+            string name = body?["name"]?.ToString() ?? "";
+            string company = body?["company"]?.ToString() ?? "";
+            string host = body?["host"]?.ToString() ?? "";
+            string status = body?["status"]?.ToString() ?? "";
+
+            string sql = "UPDATE tbl_Visitors SET FullName = @name, Company = @company, Status = @status WHERE PassId = @id";
+            DbHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@name", name),
+                new MySqlParameter("@company", company),
+                new MySqlParameter("@status", status),
+                new MySqlParameter("@id", passId));
+
+            SendJson(context, new { success = true, message = "Visitor updated successfully" });
+        }
+        #endregion
+
+        #region Security Gate & Scanner
+        private void HandleVerifyPass(HttpContext context)
+        {
+            string token = context.Request.QueryString["token"] ?? context.Request.QueryString["id"] ?? "";
+
+            // Check visitor
+            string sql = @"
+                SELECT v.VisitorId, v.PassId, v.FullName, v.Email, v.Phone, v.Company, v.Purpose, 
+                       COALESCE(e.FullName, 'General') AS HostName, 
+                       COALESCE(d.DepartmentName, 'Main Facility') AS DepartmentName, 
+                       DATE_FORMAT(v.VisitDate, '%Y-%m-%d') AS VisitDate, v.VisitTime, v.Status,
+                       v.PhotoUrl, v.IdProofUrl, v.QrToken
+                FROM tbl_Visitors v
+                LEFT JOIN tbl_Employees e ON v.HostEmployeeId = e.EmployeeId
+                LEFT JOIN tbl_Departments d ON v.DepartmentId = d.DepartmentId
+                WHERE UPPER(TRIM(v.PassId)) = UPPER(TRIM(@t)) 
+                   OR UPPER(TRIM(COALESCE(v.QrToken, ''))) = UPPER(TRIM(@t)) 
+                   OR CAST(v.VisitorId AS CHAR) = @t
+                LIMIT 1";
+
+            DataTable dt = DbHelper.ExecuteQuery(sql, new MySqlParameter("@t", token));
+            if (dt.Rows.Count == 0)
+            {
+                SendJson(context, new { success = false, message = "Pass token not found or invalid" });
+                return;
+            }
+
+            var row = dt.Rows[0];
+            string passId = row["PassId"].ToString();
+            string name = row["FullName"].ToString();
+
+            // Check Blacklist!
+            object blObj = DbHelper.ExecuteScalar(
+                "SELECT Reason FROM tbl_Blacklist WHERE (PassId = @pid OR LOWER(VisitorName) = LOWER(@vname)) AND Status = 'Active' LIMIT 1",
+                new MySqlParameter("@pid", passId),
+                new MySqlParameter("@vname", name));
+
+            bool isBlacklisted = (blObj != null);
+            string blacklistReason = isBlacklisted ? blObj.ToString() : "";
+
+            SendJson(context, new
+            {
+                success = true,
+                visitor = row,
+                isBlacklisted = isBlacklisted,
+                blacklistReason = blacklistReason
+            });
+        }
+
+        private void HandleGateCheckin(HttpContext context, JObject body)
+        {
+            string passId = body?["passId"]?.ToString() ?? "";
+            string officer = body?["officer"]?.ToString() ?? "Security Officer";
+            int gateId = Convert.ToInt32(body?["gateId"]?.ToString() ?? "1");
+            string remarks = body?["remarks"]?.ToString() ?? "Check-In verified via scanner";
+
+            // Get visitor id
+            object vObj = DbHelper.ExecuteScalar("SELECT VisitorId FROM tbl_Visitors WHERE PassId = @pid LIMIT 1", new MySqlParameter("@pid", passId));
+            if (vObj == null)
+            {
+                SendJson(context, new { success = false, message = "Pass ID not found" });
+                return;
+            }
+            int visitorId = Convert.ToInt32(vObj);
+
+            // Update visitor
+            DbHelper.ExecuteNonQuery("UPDATE tbl_Visitors SET Status = 'Inside', EntryTime = NOW() WHERE VisitorId = @vid", new MySqlParameter("@vid", visitorId));
+
+            // Log
+            string ins = "INSERT INTO tbl_VisitorLogs (PassId, VisitorId, GateId, ScanType, VerifyingOfficer, Remarks) VALUES (@pid, @vid, @gid, 'Check-In', @off, @rem)";
+            DbHelper.ExecuteNonQuery(ins,
+                new MySqlParameter("@pid", passId),
+                new MySqlParameter("@vid", visitorId),
+                new MySqlParameter("@gid", gateId),
+                new MySqlParameter("@off", officer),
+                new MySqlParameter("@rem", remarks));
+
+            SendJson(context, new { success = true, message = "Check-In recorded successfully", status = "Inside" });
+        }
+
+        private void HandleGateCheckout(HttpContext context, JObject body)
+        {
+            string passId = body?["passId"]?.ToString() ?? "";
+            string officer = body?["officer"]?.ToString() ?? "Security Officer";
+            int gateId = Convert.ToInt32(body?["gateId"]?.ToString() ?? "1");
+            string remarks = body?["remarks"]?.ToString() ?? "Check-Out verified via scanner";
+
+            object vObj = DbHelper.ExecuteScalar("SELECT VisitorId FROM tbl_Visitors WHERE PassId = @pid LIMIT 1", new MySqlParameter("@pid", passId));
+            if (vObj == null)
+            {
+                SendJson(context, new { success = false, message = "Pass ID not found" });
+                return;
+            }
+            int visitorId = Convert.ToInt32(vObj);
+
+            // Update visitor
+            DbHelper.ExecuteNonQuery("UPDATE tbl_Visitors SET Status = 'Exited', ExitTime = NOW() WHERE VisitorId = @vid", new MySqlParameter("@vid", visitorId));
+
+            // Log
+            string ins = "INSERT INTO tbl_VisitorLogs (PassId, VisitorId, GateId, ScanType, VerifyingOfficer, Remarks) VALUES (@pid, @vid, @gid, 'Check-Out', @off, @rem)";
+            DbHelper.ExecuteNonQuery(ins,
+                new MySqlParameter("@pid", passId),
+                new MySqlParameter("@vid", visitorId),
+                new MySqlParameter("@gid", gateId),
+                new MySqlParameter("@off", officer),
+                new MySqlParameter("@rem", remarks));
+
+            SendJson(context, new { success = true, message = "Check-Out recorded successfully", status = "Exited" });
+        }
+
+        private void HandleGetLogs(HttpContext context)
+        {
+            string sql = @"
+                SELECT l.LogId, l.PassId, COALESCE(v.FullName, 'Guest') AS VisitorName, 
+                       COALESCE(v.Company, '-') AS Company, 
+                       l.GateId, COALESCE(g.GateName, 'Main Gate') AS GateName, 
+                       l.ScanType, 
+                       DATE_FORMAT(l.ScanTimestamp, '%Y-%m-%d %H:%i:%s') AS ScanTimestamp, 
+                       l.VerifyingOfficer, l.Remarks
+                FROM tbl_VisitorLogs l
+                LEFT JOIN tbl_Visitors v ON l.VisitorId = v.VisitorId
+                LEFT JOIN tbl_Gates g ON l.GateId = g.GateId
+                ORDER BY l.LogId DESC";
+
+            DataTable dt = DbHelper.ExecuteQuery(sql);
+            SendJson(context, dt);
+        }
+        #endregion
+
+        #region Blacklist
+        private void HandleGetBlacklist(HttpContext context)
+        {
+            string sql = @"
+                SELECT BlacklistId AS id, PassId AS passId, VisitorName AS name, Reason AS reason, 
+                       RiskLevel AS risk, EnforcedBy AS byUser, 
+                       DATE_FORMAT(BannedDate, '%Y-%m-%d') AS date, Status AS status
+                FROM tbl_Blacklist
+                ORDER BY BlacklistId DESC";
+
+            DataTable dt = DbHelper.ExecuteQuery(sql);
+            SendJson(context, dt);
+        }
+
+        private void HandleAddBlacklist(HttpContext context, JObject body)
+        {
+            string passId = body?["passId"]?.ToString() ?? "VP-MANUAL";
+            string name = body?["name"]?.ToString() ?? "";
+            string reason = body?["reason"]?.ToString() ?? "Security Policy Infraction";
+            string risk = body?["risk"]?.ToString() ?? "High";
+            string enforcedBy = body?["enforcedBy"]?.ToString() ?? "Security Unit";
+
+            string sql = "INSERT INTO tbl_Blacklist (PassId, VisitorName, Reason, RiskLevel, EnforcedBy) VALUES (@pid, @name, @reason, @risk, @enf)";
+            DbHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@pid", passId),
+                new MySqlParameter("@name", name),
+                new MySqlParameter("@reason", reason),
+                new MySqlParameter("@risk", risk),
+                new MySqlParameter("@enf", enforcedBy));
+
+            SendJson(context, new { success = true, message = "Profile added to blacklist" });
+        }
+
+        private void HandleRevokeBlacklist(HttpContext context, JObject body)
+        {
+            string id = body?["id"]?.ToString() ?? context.Request.QueryString["id"] ?? "";
+            DbHelper.ExecuteNonQuery("UPDATE tbl_Blacklist SET Status = 'Revoked' WHERE BlacklistId = @id OR PassId = @id", new MySqlParameter("@id", id));
+            SendJson(context, new { success = true, message = "Blacklist status revoked" });
+        }
+        #endregion
+
+        #region Incidents
+        private void HandleGetIncidents(HttpContext context)
+        {
+            string sql = @"
+                SELECT i.IncidentId, i.IncidentType, i.GateId, COALESCE(g.GateName, 'Campus Perimeter') AS GateName, 
+                       DATE_FORMAT(i.IncidentDate, '%Y-%m-%d') AS IncidentDate, i.IncidentTime, 
+                       i.Description, i.Severity, i.ReportedBy, 
+                       DATE_FORMAT(i.CreatedAt, '%Y-%m-%d %H:%i') AS CreatedAt
+                FROM tbl_IncidentReports i
+                LEFT JOIN tbl_Gates g ON i.GateId = g.GateId
+                ORDER BY i.IncidentId DESC";
+
+            DataTable dt = DbHelper.ExecuteQuery(sql);
+            SendJson(context, dt);
+        }
+
+        private void HandleSaveIncident(HttpContext context, JObject body)
+        {
+            string type = body?["type"]?.ToString() ?? "Security Observation";
+            int gateId = Convert.ToInt32(body?["gateId"]?.ToString() ?? "1");
+            string date = body?["date"]?.ToString() ?? DateTime.Now.ToString("yyyy-MM-dd");
+            string time = body?["time"]?.ToString() ?? DateTime.Now.ToString("hh:mm tt");
+            string desc = body?["description"]?.ToString() ?? "";
+            string severity = body?["severity"]?.ToString() ?? "Medium";
+            string reportedBy = body?["reportedBy"]?.ToString() ?? "Security Unit";
+
+            string sql = @"
+                INSERT INTO tbl_IncidentReports 
+                (IncidentType, GateId, IncidentDate, IncidentTime, Description, Severity, ReportedBy)
+                VALUES 
+                (@type, @gid, @date, @time, @desc, @sev, @rep)";
+
+            DbHelper.ExecuteNonQuery(sql,
+                new MySqlParameter("@type", type),
+                new MySqlParameter("@gid", gateId),
+                new MySqlParameter("@date", date),
+                new MySqlParameter("@time", time),
+                new MySqlParameter("@desc", desc),
+                new MySqlParameter("@sev", severity),
+                new MySqlParameter("@rep", reportedBy));
+
+            SendJson(context, new { success = true, message = "Incident report logged successfully" });
+        }
+        #endregion
+
+        #region Dropdown Options
+        private void HandleGetOptions(HttpContext context)
+        {
+            DataTable dtEmployees = DbHelper.ExecuteQuery("SELECT EmployeeId, EmployeeCode, FullName, DepartmentId FROM tbl_Employees WHERE Status = 'Active' ORDER BY FullName");
+            DataTable dtDepartments = DbHelper.ExecuteQuery("SELECT DepartmentId, DepartmentCode, DepartmentName FROM tbl_Departments WHERE Status = 'Active' ORDER BY DepartmentName");
+            DataTable dtGates = DbHelper.ExecuteQuery("SELECT GateId, GateCode, GateName FROM tbl_Gates WHERE Status = 'Online' ORDER BY GateName");
+            DataTable dtBuildings = DbHelper.ExecuteQuery("SELECT BuildingId, BuildingCode, BuildingName FROM tbl_Buildings WHERE Status = 'Active' ORDER BY BuildingName");
+
+            SendJson(context, new
+            {
+                success = true,
+                employees = dtEmployees,
+                departments = dtDepartments,
+                gates = dtGates,
+                buildings = dtBuildings
+            });
+        }
+        #endregion
+
+        #region Login
+        private void HandleLogin(HttpContext context, JObject body)
+        {
+            string usernameOrEmail = body?["email"]?.ToString() ?? body?["username"]?.ToString() ?? "";
+            string password = body?["password"]?.ToString() ?? "";
+
+            string sql = @"
+                SELECT u.UserId, u.Username, u.FullName, u.Email, u.PasswordHash, u.Status, r.RoleName 
+                FROM tbl_Users u
+                JOIN tbl_Roles r ON u.RoleId = r.RoleId
+                WHERE LOWER(u.Email) = LOWER(@id) OR LOWER(u.Username) = LOWER(@id)
+                LIMIT 1";
+
+            DataTable dt = DbHelper.ExecuteQuery(sql, new MySqlParameter("@id", usernameOrEmail.Trim()));
+            if (dt.Rows.Count > 0)
+            {
+                var row = dt.Rows[0];
+                string dbPass = row["PasswordHash"].ToString();
+                string status = row["Status"].ToString();
+
+                if (status != "Active")
+                {
+                    SendJson(context, new { success = false, message = "Account is " + status });
+                    return;
+                }
+
+                if (password == dbPass)
+                {
+                    DbHelper.ExecuteNonQuery("UPDATE tbl_Users SET LastLoginAt = NOW() WHERE UserId = @uid", new MySqlParameter("@uid", row["UserId"]));
+                    string role = row["RoleName"].ToString().ToLower();
+                    
+                    context.Session["UserId"] = row["UserId"];
+                    context.Session["Username"] = row["Username"].ToString();
+                    context.Session["FullName"] = row["FullName"].ToString();
+                    context.Session["Email"] = row["Email"].ToString();
+                    context.Session["Role"] = role;
+
+                    SendJson(context, new
+                    {
+                        success = true,
+                        userId = row["UserId"],
+                        username = row["Username"],
+                        fullName = row["FullName"],
+                        email = row["Email"],
+                        role = role
+                    });
+                    return;
+                }
+            }
+
+            SendJson(context, new { success = false, message = "Invalid email/username or password" });
+        }
+
+        private void HandleRegisterUser(HttpContext context, JObject body)
+        {
+            string fullName = body?["fullName"]?.ToString() ?? "";
+            string email = (body?["email"]?.ToString() ?? "").Trim().ToLower();
+            string username = (body?["username"]?.ToString() ?? "").Trim().ToLower();
+            string password = body?["password"]?.ToString() ?? "";
+            int roleId = body?["roleId"] != null ? Convert.ToInt32(body["roleId"]) : 2;
+
+            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+            {
+                SendJson(context, new { success = false, message = "Full name, email, username, and password are required." });
+                return;
+            }
+
+            object emailCheck = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Users WHERE LOWER(Email) = LOWER(@email)", new MySqlParameter("@email", email));
+            if (Convert.ToInt32(emailCheck) > 0)
+            {
+                SendJson(context, new { success = false, message = "An account with this email address already exists." });
+                return;
+            }
+
+            object userCheck = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Users WHERE LOWER(Username) = LOWER(@uname)", new MySqlParameter("@uname", username));
+            if (Convert.ToInt32(userCheck) > 0)
+            {
+                SendJson(context, new { success = false, message = "Username is already taken. Please choose another." });
+                return;
+            }
+
+            string insert = @"
+                INSERT INTO tbl_Users (Username, PasswordHash, FullName, Email, RoleId, Status, CreatedAt, LastLoginAt)
+                VALUES (@uname, @pwd, @fullName, @email, @rid, 'Active', NOW(), NOW());
+                SELECT LAST_INSERT_ID();";
+
+            object newId = DbHelper.ExecuteScalar(insert,
+                new MySqlParameter("@uname", username),
+                new MySqlParameter("@pwd", password),
+                new MySqlParameter("@fullName", fullName),
+                new MySqlParameter("@email", email),
+                new MySqlParameter("@rid", roleId)
+            );
+
+            SendJson(context, new { success = true, userId = newId, message = "User registered successfully" });
+        }
+        #endregion
+
+        private void SendJson(HttpContext context, object data)
+        {
+            string json = JsonConvert.SerializeObject(data, Formatting.Indented);
+            context.Response.Write(json);
+        }
+    }
+}

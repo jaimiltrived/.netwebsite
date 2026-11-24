@@ -387,7 +387,7 @@
         }
 
         // Handle final wizard submission
-        formEl.addEventListener('submit', (e) => {
+        formEl.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (window.SVPMSForms && !window.SVPMSForms.validateForm(formEl, true)) {
                 return;
@@ -408,8 +408,10 @@
             const photoSrc = photoPreview.src;
             const idProofSrc = idPreview.src || 'https://placehold.co/400x250/06b6d4/ffffff?text=Uploaded+Identity+Proof';
 
+            let generatedPassId = 'VP-PUB' + Math.floor(1000 + Math.random() * 9000);
+
             const newVisitor = {
-                id: 'VP-PUB' + Math.floor(1000 + Math.random() * 9000),
+                id: generatedPassId,
                 name,
                 email,
                 phone,
@@ -426,19 +428,32 @@
                 exitTime: ''
             };
 
-            // Save to localStorage
+            // Post to live ASP.NET backend into MySQL 'dotnet' database
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                try {
+                    const res = await window.SVPMS.apiPost('register_visitor', newVisitor);
+                    if (res && res.success && res.passId) {
+                        generatedPassId = res.passId;
+                        newVisitor.id = res.passId;
+                    }
+                } catch (err) {
+                    console.warn('Backend API registration error:', err);
+                }
+            }
+
+            // Save to local cache
             let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
             visitors.unshift(newVisitor);
             localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
 
             Swal.fire({
                 title: 'Visit request submitted!',
-                text: `Your visit registration reference ID is ${newVisitor.id}. Click proceed to track status.`,
+                text: `Your visit registration reference ID is ${generatedPassId}. Click proceed to track status.`,
                 icon: 'success',
                 confirmButtonColor: '#2563EB',
                 confirmButtonText: 'Track Visit'
             }).then(() => {
-                window.location.href = `status.aspx?visitorId=${newVisitor.id}`;
+                window.location.href = `status.aspx?visitorId=${generatedPassId}`;
             });
         });
     </script>

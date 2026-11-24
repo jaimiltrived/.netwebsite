@@ -103,8 +103,10 @@
                                 <span class="fw-semibold" id="badge-visitor-date">2026-08-27</span>
                             </div>
                             <div class="col-6 text-end">
-                                <!-- Mini QR Code -->
-                                <img id="badge-qr-code" src="https://api.qrserver.com/v1/create-qr-code/?size=60x60&data=VP-264025" alt="QR Mini" style="width: 50px; height: 50px;">
+                                <!-- Mini Offline QR Code Container -->
+                                <div id="badge-qr-container" style="display: inline-block; width: 60px; height: 60px; overflow: hidden; background: #fff; padding: 2px; border: 1px solid #e2e8f0; border-radius: 4px;">
+                                    <div id="badge-qr-code"></div>
+                                </div>
                             </div>
                         </div>
 

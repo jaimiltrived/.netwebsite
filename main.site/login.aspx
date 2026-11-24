@@ -156,24 +156,23 @@
 
                     <div id="login-form-wrapper">
                         <asp:ValidationSummary ID="vsLogin" runat="server" CssClass="alert alert-danger py-2 px-3 fs-8 mb-3" DisplayMode="BulletList" HeaderText="Please correct the following errors:" ValidationGroup="LoginGroup" />
+                        <asp:Label ID="lblError" runat="server" CssClass="alert alert-danger py-2 px-3 fs-8 mb-3 d-block" Visible="false" />
 
-                        <!-- Email Field -->
+                        <!-- Email or Username Field -->
                         <div class="mb-3 text-start">
-                            <label class="form-label-premium" for="<%= txtEmail.ClientID %>">Email Address</label>
-                            <asp:TextBox ID="txtEmail" runat="server" CssClass="form-control form-control-premium" TextMode="Email" placeholder="name@svpms.demo" ValidationGroup="LoginGroup" />
-                            <asp:RequiredFieldValidator ID="rfvEmail" runat="server" ControlToValidate="txtEmail" ErrorMessage="Email address is required." CssClass="validator-error" Display="Dynamic" SetFocusOnError="True" ValidationGroup="LoginGroup" />
-                            <asp:RegularExpressionValidator ID="revEmail" runat="server" ControlToValidate="txtEmail" ValidationExpression="^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$" ErrorMessage="Please enter a valid email address (e.g. name@svpms.demo)." CssClass="validator-error" Display="Dynamic" SetFocusOnError="True" ValidationGroup="LoginGroup" />
+                            <label class="form-label-premium" for="<%= txtEmail.ClientID %>">Email Address or Username</label>
+                            <asp:TextBox ID="txtEmail" runat="server" CssClass="form-control form-control-premium" placeholder="e.g. admin or admin@college.edu" ValidationGroup="LoginGroup" />
+                            <asp:RequiredFieldValidator ID="rfvEmail" runat="server" ControlToValidate="txtEmail" ErrorMessage="Email address or username is required." CssClass="validator-error" Display="Dynamic" SetFocusOnError="True" ValidationGroup="LoginGroup" />
                         </div>
 
                         <!-- Password Field -->
                         <div class="mb-3 position-relative text-start">
                             <label class="form-label-premium" for="<%= txtPassword.ClientID %>">Password</label>
-                            <asp:TextBox ID="txtPassword" runat="server" CssClass="form-control form-control-premium" TextMode="Password" placeholder="Password" ValidationGroup="LoginGroup" />
+                            <asp:TextBox ID="txtPassword" runat="server" CssClass="form-control form-control-premium" TextMode="Password" placeholder="Enter your password" ValidationGroup="LoginGroup" />
                             <button type="button" class="btn btn-link position-absolute text-color-muted border-0 p-0" id="btn-toggle-pwd" style="right: 16px; top: 38px; z-index: 10;">
                                 <i class="bi bi-eye-slash fs-5"></i>
                             </button>
                             <asp:RequiredFieldValidator ID="rfvPassword" runat="server" ControlToValidate="txtPassword" ErrorMessage="Password is required." CssClass="validator-error" Display="Dynamic" SetFocusOnError="True" ValidationGroup="LoginGroup" />
-                            <asp:RegularExpressionValidator ID="revPassword" runat="server" ControlToValidate="txtPassword" ValidationExpression="^.{6,}$" ErrorMessage="Password must be at least 6 characters." CssClass="validator-error" Display="Dynamic" SetFocusOnError="True" ValidationGroup="LoginGroup" />
                         </div>
 
                         <!-- Controls Row -->
@@ -188,7 +187,13 @@
                         </div>
 
                         <!-- Sign In Button -->
-                        <asp:Button ID="btnLogin" runat="server" Text="Sign In" CssClass="btn btn-primary w-100 py-3 mb-4 text-semibold" ValidationGroup="LoginGroup" OnClick="btnLogin_Click" />
+                        <asp:Button ID="btnLogin" runat="server" Text="Sign In" CssClass="btn btn-primary w-100 py-3 mb-3 text-semibold" ValidationGroup="LoginGroup" OnClick="btnLogin_Click" />
+
+                        <!-- Register Redirect Link -->
+                        <div class="text-center mb-4">
+                            <span class="text-color-secondary fs-7">Don't have an account?</span>
+                            <a href="register.aspx" class="text-primary text-bold fs-7 text-decoration-none ms-1">Register New Account</a>
+                        </div>
                     </div>
 
                     <!-- Demo Accounts Quick Fill -->

@@ -76,7 +76,8 @@
                         <button id="theme-toggle" class="btn btn-sm btn-link text-color-secondary p-0 border-0" type="button" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Toggle Dark/Light Mode">
                             <i class="bi bi-moon-fill fs-5"></i>
                         </button>
-                        <a href="<%= ResolveUrl("~/visitor/index.aspx") %>" class="btn btn-outline-primary px-3 text-semibold">Visitor Portal</a>
+                        <a href="<%= ResolveUrl("~/visitor/index.aspx") %>" class="btn btn-outline-secondary px-3 text-semibold">Visitor Portal</a>
+                        <a href="<%= ResolveUrl("~/register.aspx") %>" class="btn btn-outline-primary px-3 text-semibold">Register</a>
                         <a href="<%= ResolveUrl("~/login.aspx") %>" class="btn btn-primary px-4 text-semibold shadow-sm">Sign In</a>
                     </div>
                 </div>

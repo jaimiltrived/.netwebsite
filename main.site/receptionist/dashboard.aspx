@@ -152,102 +152,112 @@
 
 <asp:Content ID="Content3" ContentPlaceHolderID="ScriptsContent" runat="server">
 <script>
-        document.addEventListener('DOMContentLoaded', () => {
+        function renderReceptionDashboard() {
             const visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
             
             // Welcome username
-            document.getElementById('welcome-username').textContent = localStorage.getItem('svpms_name') || 'Receptionist';
+            const elUser = document.getElementById('welcome-username');
+            if (elUser) elUser.textContent = localStorage.getItem('svpms_name') || 'Receptionist';
 
-            // Filter today's visitors (all dummy ones belong to today by default)
+            // Filter today's visitors
             const today = visitors;
             const tbody = document.getElementById('reception-today-tbody');
-            tbody.innerHTML = '';
+            if (tbody) {
+                tbody.innerHTML = '';
 
-            today.forEach(v => {
-                let actionsHtml = `
-                    <div class="text-end">
-                        <a href="visitor-details.aspx?visitorId=${v.id}" class="btn btn-sm btn-outline-light text-dark btn-premium-outline me-1" data-bs-toggle="tooltip" title="View Detail"><i class="bi bi-eye"></i></a>
-                `;
-
-                if (v.status === 'Approved') {
-                    actionsHtml += `
-                        <a href="generate-qr.aspx?visitorId=${v.id}" class="btn btn-sm btn-outline-primary btn-premium-outline me-1" data-bs-toggle="tooltip" title="QR Pass"><i class="bi bi-qr-code"></i></a>
-                        <a href="print-badge.aspx?visitorId=${v.id}" class="btn btn-sm btn-outline-secondary btn-premium-outline" data-bs-toggle="tooltip" title="Print Badge"><i class="bi bi-printer-fill"></i></a>
+                today.forEach(v => {
+                    let actionsHtml = `
+                        <div class="text-end">
+                            <a href="visitor-details.aspx?visitorId=${v.id}" class="btn btn-sm btn-outline-light text-dark btn-premium-outline me-1" data-bs-toggle="tooltip" title="View Detail"><i class="bi bi-eye"></i></a>
                     `;
-                }
 
-                actionsHtml += `</div>`;
+                    if (v.status === 'Approved') {
+                        actionsHtml += `
+                            <a href="generate-qr.aspx?visitorId=${v.id}" class="btn btn-sm btn-outline-primary btn-premium-outline me-1" data-bs-toggle="tooltip" title="QR Pass"><i class="bi bi-qr-code"></i></a>
+                            <a href="print-badge.aspx?visitorId=${v.id}" class="btn btn-sm btn-outline-secondary btn-premium-outline" data-bs-toggle="tooltip" title="Print Badge"><i class="bi bi-printer-fill"></i></a>
+                        `;
+                    }
 
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td>
-                        <div class="d-flex align-items-center gap-2">
-                            <img src="${v.photo}" alt="${v.name}" class="avatar avatar-sm">
-                            <div>
-                                <div class="text-bold text-color-primary">${v.name}</div>
-                                <small class="text-color-muted fs-8">${v.id}</small>
+                    actionsHtml += `</div>`;
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <img src="${v.photo}" alt="${v.name}" class="avatar avatar-sm">
+                                <div>
+                                    <div class="text-bold text-color-primary">${v.name}</div>
+                                    <small class="text-color-muted fs-8">${v.id}</small>
+                                </div>
                             </div>
-                        </div>
-                    </td>
-                    <td>
-                        <div class="text-semibold text-color-primary">${v.host}</div>
-                        <small class="text-color-secondary fs-8">${v.department}</small>
-                    </td>
-                    <td>${v.purpose}</td>
-                    <td class="text-semibold">${v.time}</td>
-                    <td><span class="status-chip ${v.status.toLowerCase()}">${v.status}</span></td>
-                    <td>${actionsHtml}</td>
-                `;
-                tbody.appendChild(tr);
-            });
-
-            initPremiumDataTable('#reception-today-table');
+                        </td>
+                        <td>
+                            <div class="text-semibold text-color-primary">${v.host}</div>
+                            <small class="text-color-secondary fs-8">${v.department}</small>
+                        </td>
+                        <td>${v.purpose}</td>
+                        <td class="text-semibold">${v.time}</td>
+                        <td><span class="status-chip ${v.status.toLowerCase()}">${v.status}</span></td>
+                        <td>${actionsHtml}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            }
 
             // Render mini pending approvals queue
             const pending = visitors.filter(v => v.status === 'Pending').slice(0, 3);
             const approvalsTarget = document.getElementById('reception-approvals-target');
-            approvalsTarget.innerHTML = '';
+            if (approvalsTarget) {
+                approvalsTarget.innerHTML = '';
 
-            if (pending.length === 0) {
-                approvalsTarget.innerHTML = `
-                    <div class="col-12 text-center py-4">
-                        <span class="text-color-muted fs-7"><i class="bi bi-check2-circle text-success me-2"></i> All visitor requests are verified and approved.</span>
-                    </div>
-                `;
-            } else {
-                pending.forEach(v => {
-                    const col = document.createElement('div');
-                    col.className = 'col-md-4';
-                    col.id = `reception-approval-card-${v.id}`;
-                    col.innerHTML = `
-                        <div class="card-premium h-100 p-3 border">
-                            <div class="d-flex align-items-center gap-2 mb-3">
-                                <img src="${v.photo}" class="avatar avatar-sm">
-                                <div>
-                                    <h6 class="text-bold text-color-primary mb-0 fs-7">${v.name}</h6>
-                                    <small class="text-color-muted fs-8">${v.company}</small>
-                                </div>
-                            </div>
-                            <div class="fs-8 text-color-secondary mb-3">
-                                <p class="mb-1"><strong>Host:</strong> ${v.host}</p>
-                                <p class="mb-1"><strong>Schedule:</strong> ${v.time}</p>
-                            </div>
-                            <div class="d-flex gap-2">
-                                <button onclick="receptionApprove('${v.id}')" class="btn btn-sm btn-premium btn-premium-primary py-1 flex-grow-1"><i class="bi bi-check"></i> Approve</button>
-                                <button onclick="receptionReject('${v.id}')" class="btn btn-sm btn-premium btn-premium-outline text-danger py-1 flex-grow-1"><i class="bi bi-x"></i> Reject</button>
-                            </div>
+                if (pending.length === 0) {
+                    approvalsTarget.innerHTML = `
+                        <div class="col-12 text-center py-4">
+                            <span class="text-color-muted fs-7"><i class="bi bi-check2-circle text-success me-2"></i> All visitor requests are verified and approved.</span>
                         </div>
                     `;
-                    approvalsTarget.appendChild(col);
-                });
+                } else {
+                    pending.forEach(v => {
+                        const col = document.createElement('div');
+                        col.className = 'col-md-4';
+                        col.id = `reception-approval-card-${v.id}`;
+                        col.innerHTML = `
+                            <div class="card-premium h-100 p-3 border">
+                                <div class="d-flex align-items-center gap-2 mb-3">
+                                    <img src="${v.photo}" class="avatar avatar-sm">
+                                    <div>
+                                        <h6 class="text-bold text-color-primary mb-0 fs-7">${v.name}</h6>
+                                        <small class="text-color-muted fs-8">${v.company}</small>
+                                    </div>
+                                </div>
+                                <div class="fs-8 text-color-secondary mb-3">
+                                    <p class="mb-1"><strong>Host:</strong> ${v.host}</p>
+                                    <p class="mb-1"><strong>Schedule:</strong> ${v.time}</p>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <button onclick="receptionApprove('${v.id}')" class="btn btn-sm btn-premium btn-premium-primary py-1 flex-grow-1"><i class="bi bi-check"></i> Approve</button>
+                                    <button onclick="receptionReject('${v.id}')" class="btn btn-sm btn-premium btn-premium-outline text-danger py-1 flex-grow-1"><i class="bi bi-x"></i> Reject</button>
+                                </div>
+                            </div>
+                        `;
+                        approvalsTarget.appendChild(col);
+                    });
+                }
             }
 
             // Statistics update
-            document.getElementById('kpi-total-today').textContent = visitors.length;
-            document.getElementById('kpi-waiting').textContent = visitors.filter(v => v.status === 'Pending').length;
-            document.getElementById('kpi-inside').textContent = visitors.filter(v => v.status === 'Inside').length;
-            document.getElementById('kpi-upcoming').textContent = visitors.filter(v => v.status === 'Approved').length;
-        });
+            const elTotal = document.getElementById('kpi-total-today');
+            if (elTotal) elTotal.textContent = visitors.length;
+            const elWait = document.getElementById('kpi-waiting');
+            if (elWait) elWait.textContent = visitors.filter(v => v.status === 'Pending').length;
+            const elInside = document.getElementById('kpi-inside');
+            if (elInside) elInside.textContent = visitors.filter(v => v.status === 'Inside').length;
+            const elUp = document.getElementById('kpi-upcoming');
+            if (elUp) elUp.textContent = visitors.filter(v => v.status === 'Approved').length;
+        }
+
+        document.addEventListener('DOMContentLoaded', renderReceptionDashboard);
+        window.addEventListener('svpms:synced', renderReceptionDashboard);
 
         // Local approval wrappers
         function receptionApprove(id) {

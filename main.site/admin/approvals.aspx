@@ -25,6 +25,9 @@
         document.addEventListener('DOMContentLoaded', () => {
             loadApprovals();
         });
+        window.addEventListener('svpms:synced', () => {
+            loadApprovals();
+        });
 
         function loadApprovals() {
             const container = document.getElementById('approvals-cards-container');

@@ -32,7 +32,7 @@
                     </div>
                     
                     <!-- Floating Card 1: Pass Status -->
-                    <div class="floating-element floating-element-1 p-3">
+                    <%--<div class="floating-element floating-element-1 p-3">
                         <div class="d-flex align-items-center gap-2 mb-2">
                             <div class="bg-success bg-opacity-10 p-2 rounded-circle text-success"><i class="bi bi-check-circle-fill"></i></div>
                             <div>
@@ -43,7 +43,7 @@
                         <div class="text-center py-2 bg-light rounded-3">
                             <span class="badge bg-success text-semibold">APPROVED</span>
                         </div>
-                    </div>
+                    </div>--%>
 
                     <!-- Floating Card 2: Security Badge -->
                     <div class="floating-element floating-element-2 p-3">

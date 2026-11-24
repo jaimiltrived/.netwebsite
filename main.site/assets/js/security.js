@@ -12,7 +12,7 @@ function initScanner() {
     const scannerForm = document.getElementById('scanner-mock-form');
     if (!scannerForm) return;
 
-    scannerForm.addEventListener('submit', (e) => {
+    scannerForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (window.SVPMSForms && !window.SVPMSForms.validateForm(scannerForm)) {
             return;
@@ -28,6 +28,68 @@ function initScanner() {
             if (input) input.classList.add('is-invalid');
             showErrorToast('Please enter a Pass ID.');
             return;
+        }
+
+        // Live check against MySQL database
+        if (window.SVPMS && window.SVPMS.apiGet) {
+            try {
+                const verifyRes = await window.SVPMS.apiGet('verify_pass', { token: code });
+                if (verifyRes) {
+                    if (verifyRes.isBlacklisted) {
+                        Swal.fire({
+                            title: '🚨 BLACKLIST SECURITY ALERT! 🚨',
+                            html: `<div class="text-danger fw-bold fs-5 mb-2">ACCESS STRICTLY PROHIBITED</div>
+                                   <p class="mb-1"><strong>Pass / ID:</strong> ${code}</p>
+                                   <p class="mb-1"><strong>Visitor:</strong> ${verifyRes.visitor ? verifyRes.visitor.FullName : 'Unknown'}</p>
+                                   <p class="text-danger mb-0"><strong>Violation:</strong> ${verifyRes.blacklistReason || 'Barred individual on active security blacklist.'}</p>`,
+                            icon: 'error',
+                            confirmButtonColor: '#EF4444',
+                            confirmButtonText: 'Sound Gate Alarm'
+                        });
+                        return;
+                    }
+
+                    if (verifyRes.success && verifyRes.visitor) {
+                        const v = verifyRes.visitor;
+                        const vStatus = v.Status || v.status;
+                        const vId = v.PassId || v.id;
+
+                        if (vStatus === 'Approved') {
+                            window.location.href = `entry-verification.aspx?visitorId=${encodeURIComponent(vId)}`;
+                            return;
+                        } else if (vStatus === 'Inside') {
+                            window.location.href = `exit-verification.aspx?visitorId=${encodeURIComponent(vId)}`;
+                            return;
+                        } else if (vStatus === 'Pending') {
+                            Swal.fire({
+                                title: 'Entry Denied',
+                                text: `Visitor ${v.FullName} has not been approved by the host employee yet.`,
+                                icon: 'warning',
+                                confirmButtonColor: '#F59E0B'
+                            });
+                            return;
+                        } else if (vStatus === 'Rejected') {
+                            Swal.fire({
+                                title: 'Entry Blocked',
+                                text: `Visiting request for ${v.FullName} has been Rejected.`,
+                                icon: 'error',
+                                confirmButtonColor: '#EF4444'
+                            });
+                            return;
+                        } else if (vStatus === 'Exited') {
+                            Swal.fire({
+                                title: 'Expired Pass',
+                                text: `Visitor ${v.FullName} has already checked out. This pass is no longer active.`,
+                                icon: 'info',
+                                confirmButtonColor: '#06B6D4'
+                            });
+                            return;
+                        }
+                    }
+                }
+            } catch (err) {
+                console.warn('API verify failed, checking fallback', err);
+            }
         }
 
         let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
@@ -81,7 +143,7 @@ function initScanner() {
 }
 
 // Entry verification actions
-function initEntryVerification() {
+async function initEntryVerification() {
     const entryPage = document.getElementById('entry-verification-container');
     if (!entryPage) return;
 
@@ -125,21 +187,35 @@ function initEntryVerification() {
             const input = document.getElementById('entryLookupId');
             const id = input.value.trim().toUpperCase();
             if (id) {
-                const visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
-                const v = visitors.find(item => item.id === id);
-                if (v) {
-                    window.location.href = `entry-verification.aspx?visitorId=${encodeURIComponent(v.id)}`;
-                } else {
-                    input.classList.add('is-invalid');
-                    showErrorToast('Pass ID not found in database.');
-                }
+                window.location.href = `entry-verification.aspx?visitorId=${encodeURIComponent(id)}`;
             }
         });
         return;
     }
 
     let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
-    const visitor = visitors.find(v => v.id === visitorId);
+    let visitor = visitors.find(v => v.id === visitorId);
+
+    // If not in local cache, load from live MySQL
+    if (!visitor && window.SVPMS && window.SVPMS.apiGet) {
+        try {
+            const res = await window.SVPMS.apiGet('get_visitor_by_id', { id: visitorId });
+            if (res && res.success && res.visitor) {
+                const v = res.visitor;
+                visitor = {
+                    id: v.PassId || v.id,
+                    name: v.FullName || v.name,
+                    company: v.Company || v.company,
+                    host: v.HostName || v.host,
+                    purpose: v.Purpose || v.purpose,
+                    date: v.VisitDate || v.date,
+                    time: v.VisitTime || v.time,
+                    status: v.Status || v.status,
+                    photo: v.PhotoUrl || v.photo
+                };
+            }
+        } catch (e) { console.warn('Could not fetch entry visitor:', e); }
+    }
 
     if (visitor) {
         // Load details to page
@@ -173,6 +249,11 @@ function allowVisitorEntry(visitorId) {
         visitors[idx].entryTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
 
+        const officer = localStorage.getItem('svpms_name') || 'Officer Vikram Singh';
+        if (window.SVPMS && window.SVPMS.apiPost) {
+            window.SVPMS.apiPost('gate_checkin', { passId: visitorId, officer: officer, gateId: 1, remarks: 'Check-in entry allowed by security officer' });
+        }
+
         // Add to entry logs
         let entryLogs = JSON.parse(localStorage.getItem('svpms_entry_logs') || '[]');
         entryLogs.unshift({
@@ -182,7 +263,7 @@ function allowVisitorEntry(visitorId) {
             gate: 'Main Gate A',
             date: new Date().toLocaleDateString(),
             time: visitors[idx].entryTime,
-            officer: localStorage.getItem('svpms_name') || 'Officer Vikram Singh'
+            officer: officer
         });
         localStorage.setItem('svpms_entry_logs', JSON.stringify(entryLogs));
 
@@ -223,7 +304,7 @@ function rejectVisitorEntry(visitorId) {
 }
 
 // Exit verification actions
-function initExitVerification() {
+async function initExitVerification() {
     const exitPage = document.getElementById('exit-verification-container');
     if (!exitPage) return;
 
@@ -267,21 +348,33 @@ function initExitVerification() {
             const input = document.getElementById('exitLookupId');
             const id = input.value.trim().toUpperCase();
             if (id) {
-                const visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
-                const v = visitors.find(item => item.id === id && item.status === 'Inside');
-                if (v) {
-                    window.location.href = `exit-verification.aspx?visitorId=${encodeURIComponent(v.id)}`;
-                } else {
-                    input.classList.add('is-invalid');
-                    showErrorToast('Pass ID not found or visitor is not checked in.');
-                }
+                window.location.href = `exit-verification.aspx?visitorId=${encodeURIComponent(id)}`;
             }
         });
         return;
     }
 
     let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
-    const visitor = visitors.find(v => v.id === visitorId);
+    let visitor = visitors.find(v => v.id === visitorId);
+
+    // If not in local cache, load from live MySQL
+    if (!visitor && window.SVPMS && window.SVPMS.apiGet) {
+        try {
+            const res = await window.SVPMS.apiGet('get_visitor_by_id', { id: visitorId });
+            if (res && res.success && res.visitor) {
+                const v = res.visitor;
+                visitor = {
+                    id: v.PassId || v.id,
+                    name: v.FullName || v.name,
+                    company: v.Company || v.company,
+                    host: v.HostName || v.host,
+                    entryTime: v.EntryTime || v.entryTime || '09:00 AM',
+                    status: v.Status || v.status,
+                    photo: v.PhotoUrl || v.photo
+                };
+            }
+        } catch (e) { console.warn('Could not fetch exit visitor:', e); }
+    }
 
     if (visitor) {
         document.getElementById('exit-visitor-name').textContent = visitor.name;
@@ -309,6 +402,11 @@ function confirmVisitorExit(visitorId) {
         visitors[idx].exitTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
 
+        const officer = localStorage.getItem('svpms_name') || 'Officer Vikram Singh';
+        if (window.SVPMS && window.SVPMS.apiPost) {
+            window.SVPMS.apiPost('gate_checkout', { passId: visitorId, officer: officer, gateId: 1, remarks: 'Check-out exit logged' });
+        }
+
         // Add to exit logs
         let exitLogs = JSON.parse(localStorage.getItem('svpms_exit_logs') || '[]');
         exitLogs.unshift({
@@ -318,7 +416,7 @@ function confirmVisitorExit(visitorId) {
             gate: 'Main Gate A',
             date: new Date().toLocaleDateString(),
             time: visitors[idx].exitTime,
-            officer: localStorage.getItem('svpms_name') || 'Officer Vikram Singh'
+            officer: officer
         });
         localStorage.setItem('svpms_exit_logs', JSON.stringify(exitLogs));
 

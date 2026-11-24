@@ -8,6 +8,10 @@ document.addEventListener('DOMContentLoaded', () => {
     initProfileForms();
 });
 
+window.addEventListener('svpms:synced', () => {
+    initAdminCRUD();
+});
+
 function initAdminCRUD() {
     // 1. Initialize Tables based on present elements
     if (document.getElementById('employees-table')) {
@@ -131,6 +135,10 @@ function initEmployeeFormHandlers() {
             employees.push(newEmp);
             saveEmployees(employees);
 
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                window.SVPMS.apiPost('save_employee', { code: newEmp.id, name, email, department: dept, status });
+            }
+
             // Hide modal
             const modalEl = document.getElementById('addEmployeeModal');
             if (modalEl) {
@@ -180,6 +188,10 @@ function initEmployeeFormHandlers() {
                 employees[idx].department = dept;
                 employees[idx].status = status;
                 saveEmployees(employees);
+
+                if (window.SVPMS && window.SVPMS.apiPost) {
+                    window.SVPMS.apiPost('save_employee', { id: empId, name, email, department: dept, status });
+                }
             }
 
             const modalEl = document.getElementById('editEmployeeModal');
@@ -240,6 +252,9 @@ function deleteEmployee(empId) {
         if (result.isConfirmed) {
             const updated = employees.filter(e => e.id !== empId);
             saveEmployees(updated);
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                window.SVPMS.apiPost('delete_employee', { id: empId });
+            }
             renderEmployeesTable();
             if (typeof showSuccessToast === 'function') {
                 showSuccessToast(`Employee ${empName} removed.`);
@@ -341,6 +356,10 @@ function initDepartmentFormHandlers() {
             departments.push(newDept);
             saveDepartments(departments);
 
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                window.SVPMS.apiPost('save_department', { id: newDept.code, name, building, status });
+            }
+
             const modalEl = document.getElementById('addDeptModal');
             if (modalEl) {
                 const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
@@ -389,6 +408,10 @@ function initDepartmentFormHandlers() {
                 departments[idx].hostCount = hostCount;
                 departments[idx].status = status;
                 saveDepartments(departments);
+
+                if (window.SVPMS && window.SVPMS.apiPost) {
+                    window.SVPMS.apiPost('save_department', { id: code, name, building, status });
+                }
             }
 
             const modalEl = document.getElementById('editDeptModal');
@@ -449,6 +472,9 @@ function deleteDepartment(deptCode) {
         if (result.isConfirmed) {
             const updated = departments.filter(d => d.code !== deptCode);
             saveDepartments(updated);
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                window.SVPMS.apiPost('delete_department', { id: deptCode });
+            }
             renderDepartmentsTable();
             if (typeof showSuccessToast === 'function') {
                 showSuccessToast(`Department ${deptName} removed.`);
@@ -548,6 +574,10 @@ function initBuildingFormHandlers() {
             });
             saveBuildings(buildings);
 
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                window.SVPMS.apiPost('save_building', { id: code, name, departments: depts, gatesCount: gates, status });
+            }
+
             const modalEl = document.getElementById('addBuildingModal');
             if (modalEl) {
                 const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
@@ -596,6 +626,10 @@ function initBuildingFormHandlers() {
                 buildings[idx].gatesCount = gates;
                 buildings[idx].status = status;
                 saveBuildings(buildings);
+
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                window.SVPMS.apiPost('save_building', { id: code, name, departments: depts, gatesCount: gates, status });
+            }
             }
 
             const modalEl = document.getElementById('editBuildingModal');
@@ -656,6 +690,9 @@ function deleteBuilding(bldCode) {
         if (result.isConfirmed) {
             const updated = buildings.filter(b => b.code !== bldCode);
             saveBuildings(updated);
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                window.SVPMS.apiPost('delete_building', { id: bldCode });
+            }
             renderBuildingsTable();
             if (typeof showSuccessToast === 'function') {
                 showSuccessToast(`Building ${bldName} removed.`);
@@ -755,6 +792,10 @@ function initGateFormHandlers() {
             });
             saveGates(gates);
 
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                window.SVPMS.apiPost('save_gate', { id: code, name, building: bld, authorizedRoles: roles, status });
+            }
+
             const modalEl = document.getElementById('addGateModal');
             if (modalEl) {
                 const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
@@ -803,6 +844,10 @@ function initGateFormHandlers() {
                 gates[idx].roles = roles;
                 gates[idx].status = status;
                 saveGates(gates);
+
+                if (window.SVPMS && window.SVPMS.apiPost) {
+                    window.SVPMS.apiPost('save_gate', { id: code, name, building: bld, authorizedRoles: roles, status });
+                }
             }
 
             const modalEl = document.getElementById('editGateModal');
@@ -863,6 +908,9 @@ function deleteGate(gateCode) {
         if (result.isConfirmed) {
             const updated = gates.filter(g => g.code !== gateCode);
             saveGates(updated);
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                window.SVPMS.apiPost('delete_gate', { id: gateCode });
+            }
             renderGatesTable();
             if (typeof showSuccessToast === 'function') {
                 showSuccessToast(`Gate ${gateName} removed.`);

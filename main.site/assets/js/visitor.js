@@ -7,6 +7,11 @@ document.addEventListener('DOMContentLoaded', () => {
     loadVisitorQRPass();
 });
 
+window.addEventListener('svpms:synced', () => {
+    loadVisitorStatusTimeline();
+    loadVisitorQRPass();
+});
+
 // Public registration submit
 function initPublicVisitorRegistration() {
     const publicRegForm = document.getElementById('public-register-form');
@@ -54,6 +59,14 @@ function initPublicVisitorRegistration() {
         visitors.unshift(newVisitor);
         localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
 
+        if (window.SVPMS && window.SVPMS.apiPost) {
+            window.SVPMS.apiPost('register_visitor', newVisitor).then(res => {
+                if (res && res.passId) {
+                    newVisitor.id = res.passId;
+                }
+            });
+        }
+
         Swal.fire({
             title: 'Request Submitted!',
             text: `Your visit request has been sent for employee host approval. Your Pass ID is ${newVisitor.id}.`,
@@ -67,7 +80,7 @@ function initPublicVisitorRegistration() {
 }
 
 // Load tracking timeline
-function loadVisitorStatusTimeline() {
+async function loadVisitorStatusTimeline() {
     const timelineContainer = document.getElementById('visitor-status-container');
     if (!timelineContainer) return;
 
@@ -86,7 +99,30 @@ function loadVisitorStatusTimeline() {
     }
 
     let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
-    const visitor = visitors.find(v => v.id === visitorId);
+    let visitor = visitors.find(v => v.id === visitorId);
+
+    if (!visitor && window.SVPMS && window.SVPMS.apiGet) {
+        try {
+            const res = await window.SVPMS.apiGet('get_visitor_by_id', { id: visitorId });
+            if (res && res.success && res.visitor) {
+                visitor = {
+                    id: res.visitor.id || res.visitor.PassId,
+                    name: res.visitor.name || res.visitor.FullName,
+                    company: res.visitor.company || res.visitor.Company,
+                    email: res.visitor.email || res.visitor.Email,
+                    phone: res.visitor.phone || res.visitor.Phone,
+                    photo: res.visitor.photo || res.visitor.PhotoUrl,
+                    idProof: res.visitor.idProof || res.visitor.IdProofUrl,
+                    host: res.visitor.host || res.visitor.HostName,
+                    department: res.visitor.department || res.visitor.DepartmentName,
+                    purpose: res.visitor.purpose || res.visitor.Purpose,
+                    date: res.visitor.date || res.visitor.VisitDate,
+                    time: res.visitor.time || res.visitor.VisitTime,
+                    status: res.visitor.status || res.visitor.Status
+                };
+            }
+        } catch (e) { }
+    }
 
     if (!visitor) {
         timelineContainer.innerHTML = `
@@ -130,7 +166,6 @@ function loadVisitorStatusTimeline() {
     // Dynamic QR generation if approved or checked in
     let qrSectionHtml = '';
     if (status === 'Approved' || status === 'Inside') {
-        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${visitor.id}`;
         qrSectionHtml = `
             <div class="mt-4 pt-4 border-top text-center" data-aos="zoom-in">
                 <h6 class="text-bold text-color-primary mb-3"><i class="bi bi-qr-code-scan"></i> Your Digital Security Pass Card</h6>
@@ -142,8 +177,8 @@ function loadVisitorStatusTimeline() {
                             <small class="text-color-muted">${visitor.company}</small>
                         </div>
                     </div>
-                    <div class="p-3 bg-white rounded-card border d-inline-block mx-auto mb-3">
-                        <img src="${qrUrl}" alt="Access QR Code" style="width: 140px; height: 140px;">
+                    <div class="p-3 bg-white rounded-card border d-inline-block mx-auto mb-3" style="width: 140px; height: 140px; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                        <div id="timeline-qr-canvas"></div>
                     </div>
                     <h5 class="text-bold text-primary mb-1">${visitor.id}</h5>
                     <span class="status-chip ${status.toLowerCase()} mx-auto d-inline-block mb-3">${status}</span>
@@ -248,6 +283,23 @@ function loadVisitorStatusTimeline() {
     `;
 
     timelineContainer.innerHTML = timelineHtml;
+
+    // Render offline QR Code if approved or inside
+    const canvasEl = document.getElementById('timeline-qr-canvas');
+    if (canvasEl && (status === 'Approved' || status === 'Inside')) {
+        if (typeof QRCode !== 'undefined') {
+            new QRCode(canvasEl, {
+                text: visitor.id,
+                width: 120,
+                height: 120,
+                colorDark: "#0F172A",
+                colorLight: "#FFFFFF",
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        } else {
+            canvasEl.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(visitor.id)}" style="width:120px;height:120px;">`;
+        }
+    }
 }
 
 // Global function to view ID document proof popup
@@ -262,7 +314,7 @@ window.viewIdProof = function(url) {
 };
 
 // Public QR Pass page loader
-function loadVisitorQRPass() {
+async function loadVisitorQRPass() {
     const pubPass = document.getElementById('public-pass-id');
     if (!pubPass) return;
 
@@ -270,30 +322,81 @@ function loadVisitorQRPass() {
     const visitorId = urlParams.get('visitorId') || 'VP-PUB2015';
 
     let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
-    const visitor = visitors.find(v => v.id === visitorId);
+    let visitor = visitors.find(v => v.id === visitorId);
+
+    if (!visitor && window.SVPMS && window.SVPMS.apiGet) {
+        try {
+            const res = await window.SVPMS.apiGet('get_visitor_by_id', { id: visitorId });
+            if (res && res.success && res.visitor) {
+                const v = res.visitor;
+                visitor = {
+                    id: v.PassId || v.id,
+                    name: v.FullName || v.name,
+                    company: v.Company || v.company,
+                    host: v.HostName || v.host,
+                    date: v.VisitDate || v.date,
+                    time: v.VisitTime || v.time,
+                    status: v.Status || v.status,
+                    photo: v.PhotoUrl || v.photo
+                };
+            }
+        } catch(e) {}
+    }
 
     if (visitor) {
-        document.getElementById('pub-visitor-name').textContent = visitor.name;
-        document.getElementById('pub-visitor-company').textContent = visitor.company;
-        document.getElementById('pub-visitor-host').textContent = visitor.host;
-        document.getElementById('pub-visitor-date').textContent = visitor.date;
-        document.getElementById('pub-visitor-time').textContent = visitor.time;
-        document.getElementById('pub-visitor-id').textContent = visitor.id;
-        document.getElementById('pub-visitor-status').textContent = visitor.status;
-        
-        const statusBadge = document.getElementById('pub-visitor-status');
-        statusBadge.className = 'status-chip ' + visitor.status.toLowerCase();
+        const nameEl = document.getElementById('pub-visitor-name');
+        if (nameEl) nameEl.textContent = visitor.name;
 
-        if (visitor.photo) {
-            document.getElementById('pub-visitor-photo').src = visitor.photo;
+        const compEl = document.getElementById('pub-visitor-company');
+        if (compEl) compEl.textContent = visitor.company;
+
+        const hostEl = document.getElementById('pub-visitor-host');
+        if (hostEl) hostEl.textContent = visitor.host;
+
+        const dateEl = document.getElementById('pub-visitor-date');
+        if (dateEl) dateEl.textContent = visitor.date;
+
+        const timeEl = document.getElementById('pub-visitor-time');
+        if (timeEl) timeEl.textContent = visitor.time;
+
+        const idEl = document.getElementById('pub-visitor-id');
+        if (idEl) idEl.textContent = visitor.id;
+
+        const statusBadge = document.getElementById('pub-visitor-status');
+        if (statusBadge) {
+            statusBadge.textContent = visitor.status;
+            statusBadge.className = 'status-chip ' + visitor.status.toLowerCase();
+        }
+
+        const photoEl = document.getElementById('pub-visitor-photo');
+        if (photoEl && visitor.photo) {
+            photoEl.src = visitor.photo;
+        }
+
+        // Offline QR Pass Container
+        const qrPassContainer = document.getElementById('pub-qr-code-container') || document.getElementById('public-pass-qr');
+        if (qrPassContainer) {
+            qrPassContainer.innerHTML = '';
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(qrPassContainer, {
+                    text: visitor.id,
+                    width: 160,
+                    height: 160,
+                    colorDark: "#0F172A",
+                    colorLight: "#FFFFFF",
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } else {
+                qrPassContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(visitor.id)}" style="width:160px;height:160px;">`;
+            }
         }
 
         // Print trigger
         const printBtn = document.getElementById('pub-print-pass-btn');
         if (printBtn) {
-            printBtn.addEventListener('click', () => {
+            printBtn.onclick = () => {
                 window.print();
-            });
+            };
         }
     }
 }

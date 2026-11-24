@@ -179,7 +179,7 @@
             if (logsCombined.length === 0) {
                 feed.innerHTML = '<li class="text-center py-4 text-color-muted fs-7">No scans recorded on this gate checkpoint today.</li>';
             } else {
-                logsCombined.slice(0, 5).forEach(l => {
+                logsCombined.slice(1, 6).forEach(l => {
                     const li = document.createElement('li');
                     li.className = `activity-feed-item ${l.type === 'entry' ? 'entered' : 'exited'}`;
                     li.innerHTML = `

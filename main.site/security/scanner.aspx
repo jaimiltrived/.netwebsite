@@ -98,19 +98,31 @@
                             <h5 class="text-bold mb-3">Live Access Terminal Camera</h5>
                             
                             <!-- Scanner Device Frame -->
-                            <div class="scanner-frame-wrapper mb-4">
-                                <div class="scanner-scanline"></div>
-                                <div class="scanner-target-corners">
-                                    <div class="scanner-corners-helper"></div>
+                            <div class="scanner-frame-wrapper mb-3" id="scanner-frame-container" style="position: relative;">
+                                <div id="qr-camera-reader" style="width: 100%; height: 100%; display: none; object-fit: cover;"></div>
+                                <div id="mock-camera-overlay" class="w-100 h-100 d-flex flex-column align-items-center justify-content-center">
+                                    <div class="scanner-scanline"></div>
+                                    <div class="scanner-target-corners">
+                                        <div class="scanner-corners-helper"></div>
+                                    </div>
+                                    <div class="text-white text-opacity-50 fs-8 position-absolute" style="bottom: 12px; z-index: 12;">
+                                        <i class="bi bi-circle-fill text-success animate-pulse me-1"></i> CAMERA FEED ACTIVE (GATE A)
+                                    </div>
+                                    <div class="text-white text-opacity-25 fs-5 text-center"><i class="bi bi-qr-code fs-1 d-block mb-2"></i> Align QR Pass Inside Bracket</div>
                                 </div>
-                                <div class="text-white text-opacity-50 fs-8 position-absolute" style="bottom: 12px; z-index: 12;">
-                                    <i class="bi bi-circle-fill text-success animate-pulse me-1"></i> CAMERA FEED ACTIVE (GATE A)
-                                </div>
-                                <div class="text-white text-opacity-25 fs-5"><i class="bi bi-qr-code fs-1 d-block mb-2"></i> Align QR Pass Inside Bracket</div>
+                            </div>
+
+                            <!-- Real Camera & File QR Scanner Controls -->
+                            <div class="d-flex gap-2 mb-3 justify-content-center flex-wrap">
+                                <button type="button" id="btn-toggle-camera" class="btn btn-outline-success btn-sm"><i class="bi bi-camera-video"></i> Start Webcam Scanner</button>
+                                <label class="btn btn-outline-primary btn-sm mb-0">
+                                    <i class="bi bi-upload"></i> Scan QR Image File
+                                    <input type="file" id="qr-file-input" accept="image/*" class="d-none">
+                                </label>
                             </div>
 
                             <!-- Mock Actions Grid -->
-                            <div class="d-flex gap-2 mb-4 justify-content-center">
+                            <div class="d-flex gap-2 mb-4 justify-content-center flex-wrap">
                                 <button onclick="simulateScan('VP-264025')" class="btn btn-premium btn-premium-primary fs-7"><i class="bi bi-qr-code"></i> Scan Approved Pass</button>
                                 <button onclick="simulateScan('VP-264027')" class="btn btn-premium btn-premium-secondary fs-7"><i class="bi bi-box-arrow-left"></i> Scan Exit Pass</button>
                                 <button onclick="simulateScan('VP-264029')" class="btn btn-premium btn-premium-danger fs-7"><i class="bi bi-slash-circle"></i> Scan Banned Pass</button>
@@ -168,29 +180,139 @@
 
 <asp:Content ID="Content3" ContentPlaceHolderID="ScriptsContent" runat="server">
 <script>
+        let html5QrScanner = null;
+        let isCameraRunning = false;
+
         document.addEventListener('DOMContentLoaded', () => {
             const urlParams = new URLSearchParams(window.location.search);
             if (urlParams.get('mode') === 'manual') {
                 const inp = document.getElementById('scanner-code-input');
                 if (inp) inp.focus();
             }
+
+            // Real Camera Scanner Toggle
+            const btnToggleCamera = document.getElementById('btn-toggle-camera');
+            const cameraReaderEl = document.getElementById('qr-camera-reader');
+            const mockOverlay = document.getElementById('mock-camera-overlay');
+
+            if (btnToggleCamera && typeof Html5Qrcode !== 'undefined') {
+                html5QrScanner = new Html5Qrcode("qr-camera-reader");
+
+                btnToggleCamera.addEventListener('click', async () => {
+                    if (!isCameraRunning) {
+                        try {
+                            btnToggleCamera.disabled = true;
+                            btnToggleCamera.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Starting Camera...';
+                            
+                            mockOverlay.style.display = 'none';
+                            cameraReaderEl.style.display = 'block';
+
+                            await html5QrScanner.start(
+                                { facingMode: "environment" },
+                                {
+                                    fps: 10,
+                                    qrbox: { width: 220, height: 220 }
+                                },
+                                (decodedText) => {
+                                    console.log('Decoded QR Text:', decodedText);
+                                    // Stop camera after successful decode
+                                    stopCameraScanner();
+                                    handleScannedCode(decodedText);
+                                },
+                                (errorMessage) => {
+                                    // Scanning in progress
+                                }
+                            );
+
+                            isCameraRunning = true;
+                            btnToggleCamera.disabled = false;
+                            btnToggleCamera.className = 'btn btn-outline-danger btn-sm';
+                            btnToggleCamera.innerHTML = '<i class="bi bi-stop-circle"></i> Stop Webcam Scanner';
+                        } catch (err) {
+                            console.error('Camera startup error:', err);
+                            stopCameraScanner();
+                            btnToggleCamera.disabled = false;
+                            btnToggleCamera.className = 'btn btn-outline-success btn-sm';
+                            btnToggleCamera.innerHTML = '<i class="bi bi-camera-video"></i> Start Webcam Scanner';
+                            Swal.fire('Camera Error', 'Could not start camera feed: ' + (err.message || err), 'warning');
+                        }
+                    } else {
+                        stopCameraScanner();
+                    }
+                });
+            }
+
+            // Image File QR Scanner
+            const fileInput = document.getElementById('qr-file-input');
+            if (fileInput && typeof Html5Qrcode !== 'undefined') {
+                fileInput.addEventListener('change', async (e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                        const imageFile = e.target.files[0];
+                        const html5QrCode = new Html5Qrcode("qr-camera-reader");
+                        try {
+                            Swal.fire({
+                                title: 'Reading QR Code from file...',
+                                didOpen: () => { Swal.showLoading(); }
+                            });
+                            const decodedText = await html5QrCode.scanFile(imageFile, true);
+                            Swal.close();
+                            handleScannedCode(decodedText);
+                        } catch (err) {
+                            Swal.fire('Scan Failed', 'No valid QR pass found in the uploaded image.', 'error');
+                        }
+                    }
+                });
+            }
         });
+
+        function stopCameraScanner() {
+            if (html5QrScanner && isCameraRunning) {
+                html5QrScanner.stop().catch(() => {}).then(() => {
+                    const cameraReaderEl = document.getElementById('qr-camera-reader');
+                    const mockOverlay = document.getElementById('mock-camera-overlay');
+                    const btnToggleCamera = document.getElementById('btn-toggle-camera');
+                    if (cameraReaderEl) cameraReaderEl.style.display = 'none';
+                    if (mockOverlay) mockOverlay.style.display = 'flex';
+                    if (btnToggleCamera) {
+                        btnToggleCamera.className = 'btn btn-outline-success btn-sm';
+                        btnToggleCamera.innerHTML = '<i class="bi bi-camera-video"></i> Start Webcam Scanner';
+                    }
+                    isCameraRunning = false;
+                });
+            }
+        }
+
+        function handleScannedCode(rawCode) {
+            let passId = (rawCode || '').trim();
+            // Parse URL if encoded as http://.../status.aspx?visitorId=VP-xxxx
+            if (passId.includes('visitorId=')) {
+                try {
+                    const url = new URL(passId, window.location.origin);
+                    passId = url.searchParams.get('visitorId') || passId;
+                } catch(e) {
+                    const match = passId.match(/visitorId=([A-Za-z0-9\-_]+)/);
+                    if (match) passId = match[1];
+                }
+            }
+            simulateScan(passId);
+        }
 
         // Trigger simulation
         function simulateScan(code) {
-            document.getElementById('scanner-code-input').value = code;
+            const input = document.getElementById('scanner-code-input');
+            if (input) input.value = code;
             
             Swal.fire({
                 title: 'Scanning QR Pass...',
-                text: 'Reading cryptography salts from pass data...',
+                text: 'Verifying pass code with security gateway: ' + code,
                 allowOutsideClick: false,
                 didOpen: () => {
                     Swal.showLoading();
                     setTimeout(() => {
                         Swal.close();
-                        // Submit form to trigger routing
+                        // Submit form to trigger live MySQL routing
                         $('#scanner-mock-form').submit();
-                    }, 1200);
+                    }, 800);
                 }
             });
         }
