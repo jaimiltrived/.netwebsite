@@ -767,6 +767,7 @@
       <DependentUpon>upload-documents.aspx</DependentUpon>
     </Compile>
     <Compile Include="DbHelper.cs" />
+    <Compile Include="EmailHelper.cs" />
     <Compile Include="api.ashx.cs">
       <DependentUpon>api.ashx</DependentUpon>
     </Compile>

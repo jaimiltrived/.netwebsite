@@ -78,9 +78,36 @@
                             <h4 class="text-bold text-color-primary mb-1" id="qr-visitor-name">Aarav Patel</h4>
                             <p class="text-color-secondary fs-7 mb-2" id="qr-visitor-company">Tata Consultancy Services</p>
                             
+                            <!-- Email Verification Status & OTP Gate -->
+                            <div class="mb-3 p-2 rounded-3 border bg-light bg-opacity-50 text-start fs-8" id="email-verification-box">
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                    <div>
+                                        <span class="text-color-muted d-block">Visitor Email</span>
+                                        <strong class="text-color-primary" id="qr-visitor-email">loading...</strong>
+                                    </div>
+                                    <span id="qr-email-badge" class="badge bg-warning text-dark">Unverified</span>
+                                </div>
+                                <div id="otp-verification-controls" class="mt-2 pt-2 border-top d-none">
+                                    <div class="d-flex gap-2 mb-2">
+                                        <button type="button" class="btn btn-sm btn-outline-primary flex-grow-1" id="btn-send-otp" onclick="sendEmailOtp()">
+                                            <i class="bi bi-envelope-check"></i> Send Verification OTP
+                                        </button>
+                                    </div>
+                                    <div class="input-group input-group-sm">
+                                        <input type="text" class="form-control" id="qr-otp-input" placeholder="Enter 6-digit OTP" maxlength="6">
+                                        <button type="button" class="btn btn-success" id="btn-verify-otp" onclick="verifyEmailOtp()">Verify &amp; Unlock QR</button>
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- Pure Local QR Code Canvas / Img Engine -->
-                            <div class="qr-image-wrapper">
+                            <div class="qr-image-wrapper position-relative">
                                 <div id="qrcode-canvas" style="width: 180px; height: 180px; display: flex; align-items: center; justify-content: center;"></div>
+                                <div id="qr-locked-overlay" class="position-absolute top-0 start-0 w-100 h-100 d-none flex-column align-items-center justify-content-center bg-white bg-opacity-95 rounded-3 p-2">
+                                    <i class="bi bi-envelope-lock fs-1 text-warning mb-1"></i>
+                                    <small class="fw-bold text-dark">Email Verification Required</small>
+                                    <small class="text-muted fs-8">Verify OTP above to generate QR</small>
+                                </div>
                             </div>
                             
                             <div class="d-flex align-items-center justify-content-center gap-2 mt-2">
@@ -121,7 +148,7 @@
                         <a id="qr-print-link" href="print-badge.aspx?visitorId=VP-264025" class="btn btn-premium btn-premium-outline flex-grow-1">
                             <i class="bi bi-printer-fill"></i> Print Badge
                         </a>
-                        <button onclick="emailPassMock()" class="btn btn-premium btn-premium-outline" title="Email QR Pass">
+                        <button onclick="sendQrToEmail()" class="btn btn-premium btn-premium-outline" title="Email QR Pass">
                             <i class="bi bi-envelope"></i>
                         </button>
                     </div>
@@ -204,12 +231,14 @@
                         v = {
                             id: res.visitor.id || res.visitor.PassId,
                             name: res.visitor.name || res.visitor.FullName,
+                            email: res.visitor.email || res.visitor.Email,
                             company: res.visitor.company || res.visitor.Company,
                             photo: res.visitor.photo || res.visitor.PhotoUrl,
                             host: res.visitor.host || res.visitor.HostName,
                             date: res.visitor.date || res.visitor.VisitDate,
                             time: res.visitor.time || res.visitor.VisitTime,
-                            status: res.visitor.status || res.visitor.Status
+                            status: res.visitor.status || res.visitor.Status,
+                            emailVerified: Number(res.visitor.emailVerified ?? res.visitor.EmailVerified ?? 0) === 1
                         };
                     }
                 } catch (e) { }
@@ -235,10 +264,11 @@
             document.getElementById('qr-visitor-host').textContent = v.host;
             document.getElementById('qr-visitor-date').textContent = v.date;
             document.getElementById('qr-visitor-time').textContent = v.time;
+            document.getElementById('qr-visitor-email').textContent = v.email || 'Not provided';
             
             const statusEl = document.getElementById('qr-visitor-status');
             statusEl.textContent = v.status;
-            statusEl.className = 'status-chip ' + v.status.toLowerCase();
+            statusEl.className = 'status-chip ' + (v.status || 'approved').toLowerCase().replace(/\s+/g, '-');
 
             if (v.photo) {
                 document.getElementById('qr-visitor-photo').src = v.photo;
@@ -250,8 +280,98 @@
                 printLink.href = `print-badge.aspx?visitorId=${encodeURIComponent(v.id)}`;
             }
 
-            // Generate Crisp Native QR Code
-            generateQrCode(v.id);
+            // Check Email Verification state
+            const isVerified = Number(v.emailVerified ?? 0) === 1;
+            updateEmailVerificationUi(isVerified, v.id);
+        }
+
+        function updateEmailVerificationUi(isVerified, passId) {
+            const badge = document.getElementById('qr-email-badge');
+            const controls = document.getElementById('otp-verification-controls');
+            const lockOverlay = document.getElementById('qr-locked-overlay');
+
+            if (isVerified) {
+                if (badge) {
+                    badge.className = 'badge bg-success';
+                    badge.innerHTML = '<i class="bi bi-patch-check-fill me-1"></i> Email Verified';
+                }
+                if (controls) controls.classList.add('d-none');
+                if (lockOverlay) {
+                    lockOverlay.classList.add('d-none');
+                    lockOverlay.classList.remove('d-flex');
+                }
+                generateQrCode(passId);
+            } else {
+                if (badge) {
+                    badge.className = 'badge bg-warning text-dark';
+                    badge.innerHTML = '<i class="bi bi-exclamation-circle me-1"></i> Verification Required';
+                }
+                if (controls) controls.classList.remove('d-none');
+                if (lockOverlay) {
+                    lockOverlay.classList.remove('d-none');
+                    lockOverlay.classList.add('d-flex');
+                }
+                const container = document.getElementById('qrcode-canvas');
+                if (container) container.innerHTML = '';
+            }
+        }
+
+        async function sendEmailOtp() {
+            const btn = document.getElementById('btn-send-otp');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Sending...';
+            }
+            try {
+                const res = await window.SVPMS.apiPost('send_email_otp', { passId: currentPassId });
+                if (res && res.success) {
+                    Swal.fire({
+                        title: 'Verification Code Sent',
+                        html: `<p class="mb-1">${res.message}</p>` + (res.demoOtp ? `<div class="alert alert-info py-2 mt-2 mb-0"><strong>Local Test OTP:</strong> <span class="fs-5 fw-bold">${res.demoOtp}</span></div>` : ''),
+                        icon: 'success',
+                        confirmButtonColor: '#2563EB'
+                    });
+                } else {
+                    Swal.fire('Error', (res && res.message) || 'Could not send OTP.', 'error');
+                }
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-envelope-check"></i> Resend Verification OTP';
+                }
+            }
+        }
+
+        async function verifyEmailOtp() {
+            const otpInput = document.getElementById('qr-otp-input');
+            const otp = otpInput ? otpInput.value.trim() : '';
+            if (!otp || otp.length < 4) {
+                Swal.fire('Invalid OTP', 'Please enter the 6-digit verification code sent to the visitor email.', 'warning');
+                return;
+            }
+
+            const res = await window.SVPMS.apiPost('verify_email_otp', { passId: currentPassId, otp: otp });
+            if (res && res.success && res.verified) {
+                // Update localStorage cache
+                let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
+                const idx = visitors.findIndex(item => item.id === currentPassId);
+                if (idx !== -1) {
+                    visitors[idx].emailVerified = 1;
+                    if (res.status) visitors[idx].status = res.status;
+                    localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
+                }
+
+                if (res.status) {
+                    const statusEl = document.getElementById('qr-visitor-status');
+                    statusEl.textContent = res.status;
+                    statusEl.className = 'status-chip ' + res.status.toLowerCase().replace(/\s+/g, '-');
+                }
+
+                updateEmailVerificationUi(true, currentPassId);
+                Swal.fire('Verified!', res.message || 'Email verified and QR Pass generated.', 'success');
+            } else {
+                Swal.fire('Verification Failed', (res && res.message) || 'Incorrect OTP.', 'error');
+            }
         }
 
         function generateQrCode(codeText) {
@@ -318,24 +438,15 @@
             });
         }
 
-        function emailPassMock() {
-            Swal.fire({
-                title: 'Email QR Pass',
-                text: `Send digital pass for ${currentPassId} via email:`,
-                input: 'email',
-                inputPlaceholder: 'visitor@company.com',
-                showCancelButton: true,
-                confirmButtonColor: '#2563EB',
-                confirmButtonText: 'Send Digital Pass'
-            }).then((result) => {
-                if (result.isConfirmed && result.value) {
-                    if (typeof showSuccessToast === 'function') {
-                        showSuccessToast(`Digital QR pass sent to ${result.value}.`);
-                    } else {
-                        Swal.fire('Sent!', `QR Pass sent to ${result.value}`, 'success');
-                    }
-                }
-            });
+        async function sendQrToEmail() {
+            const res = await window.SVPMS.apiPost('send_qr_email', { passId: currentPassId });
+            if (res && res.success) {
+                Swal.fire('Email Sent!', res.message, 'success');
+            } else if (res && res.requiresVerification) {
+                Swal.fire('Verification Required', res.message, 'warning');
+            } else {
+                Swal.fire('Error', (res && res.message) || 'Failed to send QR pass email.', 'error');
+            }
         }
     </script>
 </asp:Content>

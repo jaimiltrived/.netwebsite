@@ -174,6 +174,18 @@ namespace main.site
                         HandleRegisterUser(context, body);
                         break;
 
+                    case "send_email_otp":
+                        HandleSendEmailOtp(context, body);
+                        break;
+
+                    case "verify_email_otp":
+                        HandleVerifyEmailOtp(context, body);
+                        break;
+
+                    case "send_qr_email":
+                        HandleSendQrEmail(context, body);
+                        break;
+
                     case "logout":
                         context.Session.Clear();
                         context.Session.Abandon();
@@ -493,6 +505,7 @@ namespace main.site
                        COALESCE(v.PhotoUrl, 'https://placehold.co/150x150/2563eb/ffffff?text=VP') AS photo, 
                        COALESCE(v.IdProofUrl, 'https://placehold.co/400x250/2563eb/ffffff?text=Govt+ID') AS idProof, 
                        v.QrToken AS qrToken, 
+                       v.EmailVerified AS emailVerified,
                        DATE_FORMAT(v.EntryTime, '%H:%i') AS entryTime, 
                        DATE_FORMAT(v.ExitTime, '%H:%i') AS exitTime,
                        DATE_FORMAT(v.CreatedAt, '%Y-%m-%d %H:%i') AS createdAt
@@ -536,6 +549,7 @@ namespace main.site
                        COALESCE(v.PhotoUrl, 'https://placehold.co/150x150/2563eb/ffffff?text=VP') AS photo, 
                        COALESCE(v.IdProofUrl, 'https://placehold.co/400x250/2563eb/ffffff?text=Govt+ID') AS idProof, 
                        v.QrToken AS qrToken, 
+                       v.EmailVerified AS emailVerified,
                        DATE_FORMAT(v.EntryTime, '%H:%i') AS entryTime, 
                        DATE_FORMAT(v.ExitTime, '%H:%i') AS exitTime
                 FROM tbl_Visitors v
@@ -984,6 +998,201 @@ namespace main.site
             );
 
             SendJson(context, new { success = true, userId = newId, message = "User registered successfully" });
+        }
+        #endregion
+
+        #region Email Verification & QR Pass Email
+        private void HandleSendEmailOtp(HttpContext context, JObject body)
+        {
+            string passId = body?["passId"]?.ToString() ?? body?["id"]?.ToString() ?? "";
+            if (string.IsNullOrWhiteSpace(passId))
+            {
+                SendJson(context, new { success = false, message = "Pass ID is required." });
+                return;
+            }
+
+            DataTable dt = DbHelper.ExecuteQuery(
+                "SELECT VisitorId, PassId, FullName, Email FROM tbl_Visitors WHERE PassId = @pid OR CAST(VisitorId AS CHAR) = @pid LIMIT 1",
+                new MySqlParameter("@pid", passId.Trim()));
+
+            if (dt.Rows.Count == 0)
+            {
+                SendJson(context, new { success = false, message = "Visitor record not found." });
+                return;
+            }
+
+            var row = dt.Rows[0];
+            int vid = Convert.ToInt32(row["VisitorId"]);
+            string fullName = row["FullName"].ToString();
+            string email = row["Email"].ToString();
+            string actualPassId = row["PassId"].ToString();
+
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                SendJson(context, new { success = false, message = "No email address is registered for this visitor." });
+                return;
+            }
+
+            string otp = new Random().Next(100000, 999999).ToString();
+
+            DbHelper.ExecuteNonQuery(
+                "UPDATE tbl_Visitors SET VerificationOtp = @otp, OtpExpiresAt = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE VisitorId = @vid",
+                new MySqlParameter("@otp", otp),
+                new MySqlParameter("@vid", vid));
+
+            string html = $@"
+                <div style='font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;'>
+                    <h2 style='color:#2563eb;margin-top:0;'>SVPMS Email Verification</h2>
+                    <p>Hello <strong>{HttpUtility.HtmlEncode(fullName)}</strong>,</p>
+                    <p>Use the verification code below to verify your email and unlock your Digital QR Gate Pass (<strong>{HttpUtility.HtmlEncode(actualPassId)}</strong>):</p>
+                    <div style='background:#f1f5f9;padding:16px;text-align:center;border-radius:8px;margin:20px 0;'>
+                        <span style='font-size:28px;font-weight:700;letter-spacing:6px;color:#0f172a;'>{otp}</span>
+                    </div>
+                    <p style='color:#64748b;font-size:13px;'>This code expires in 15 minutes. Present your verified QR pass at the security gate upon arrival.</p>
+                </div>";
+
+            bool sent = EmailHelper.SendEmail(email, $"SVPMS Verification Code ({otp}) - Pass {actualPassId}", html, out string errMsg);
+
+            // Mask email for UI display
+            string masked = email;
+            int atIdx = email.IndexOf('@');
+            if (atIdx > 2)
+            {
+                masked = email.Substring(0, 2) + new string('*', atIdx - 2) + email.Substring(atIdx);
+            }
+
+            SendJson(context, new
+            {
+                success = true,
+                passId = actualPassId,
+                email = masked,
+                smtpSent = sent,
+                demoOtp = sent ? null : otp,
+                message = sent
+                    ? $"Verification OTP sent to {masked}."
+                    : $"Verification OTP generated for {masked}. (SMTP not configured; use code {otp})"
+            });
+        }
+
+        private void HandleVerifyEmailOtp(HttpContext context, JObject body)
+        {
+            string passId = body?["passId"]?.ToString() ?? body?["id"]?.ToString() ?? "";
+            string otp = (body?["otp"]?.ToString() ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(passId) || string.IsNullOrWhiteSpace(otp))
+            {
+                SendJson(context, new { success = false, message = "Pass ID and 6-digit OTP are required." });
+                return;
+            }
+
+            DataTable dt = DbHelper.ExecuteQuery(
+                "SELECT VisitorId, PassId, Status, VerificationOtp, OtpExpiresAt FROM tbl_Visitors WHERE PassId = @pid OR CAST(VisitorId AS CHAR) = @pid LIMIT 1",
+                new MySqlParameter("@pid", passId.Trim()));
+
+            if (dt.Rows.Count == 0)
+            {
+                SendJson(context, new { success = false, message = "Visitor pass not found." });
+                return;
+            }
+
+            var row = dt.Rows[0];
+            int vid = Convert.ToInt32(row["VisitorId"]);
+            string dbOtp = row["VerificationOtp"]?.ToString() ?? "";
+            string status = row["Status"]?.ToString() ?? "";
+
+            if (string.IsNullOrEmpty(dbOtp) || dbOtp != otp)
+            {
+                SendJson(context, new { success = false, verified = false, message = "Invalid verification code. Please check and try again." });
+                return;
+            }
+
+            if (row["OtpExpiresAt"] != DBNull.Value && Convert.ToDateTime(row["OtpExpiresAt"]) < DateTime.Now)
+            {
+                SendJson(context, new { success = false, verified = false, message = "Verification code has expired. Please request a new OTP." });
+                return;
+            }
+
+            string newStatus = status.Equals("Approved", StringComparison.OrdinalIgnoreCase) ? "Pass Generated" : status;
+
+            DbHelper.ExecuteNonQuery(
+                "UPDATE tbl_Visitors SET EmailVerified = 1, VerificationOtp = NULL, Status = @st WHERE VisitorId = @vid",
+                new MySqlParameter("@st", newStatus),
+                new MySqlParameter("@vid", vid));
+
+            SendJson(context, new
+            {
+                success = true,
+                verified = true,
+                status = newStatus,
+                message = "Email verified! Digital QR pass is now unlocked."
+            });
+        }
+
+        private void HandleSendQrEmail(HttpContext context, JObject body)
+        {
+            string passId = body?["passId"]?.ToString() ?? body?["id"]?.ToString() ?? "";
+            if (string.IsNullOrWhiteSpace(passId))
+            {
+                SendJson(context, new { success = false, message = "Pass ID is required." });
+                return;
+            }
+
+            string sql = @"
+                SELECT v.VisitorId, v.PassId, v.FullName, v.Email, v.Company, v.Purpose,
+                       DATE_FORMAT(v.VisitDate, '%Y-%m-%d') AS VisitDate, v.VisitTime, v.Status, v.EmailVerified, v.QrToken,
+                       COALESCE(e.FullName, 'Front Desk') AS HostName
+                FROM tbl_Visitors v
+                LEFT JOIN tbl_Employees e ON v.HostEmployeeId = e.EmployeeId
+                WHERE v.PassId = @pid OR CAST(v.VisitorId AS CHAR) = @pid
+                LIMIT 1";
+
+            DataTable dt = DbHelper.ExecuteQuery(sql, new MySqlParameter("@pid", passId.Trim()));
+            if (dt.Rows.Count == 0)
+            {
+                SendJson(context, new { success = false, message = "Visitor pass not found." });
+                return;
+            }
+
+            var row = dt.Rows[0];
+            string email = row["Email"].ToString();
+            string fullName = row["FullName"].ToString();
+            string actualPassId = row["PassId"].ToString();
+            bool emailVerified = Convert.ToInt32(row["EmailVerified"]) == 1;
+
+            if (!emailVerified)
+            {
+                SendJson(context, new { success = false, requiresVerification = true, message = "Please verify the visitor email via OTP before sending the QR pass." });
+                return;
+            }
+
+            string html = $@"
+                <div style='font-family:Inter,Arial,sans-serif;max-width:540px;margin:0 auto;padding:24px;border:1px solid #cbd5e1;border-radius:12px;'>
+                    <div style='background:#2563eb;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;'>
+                        <h2 style='margin:0;font-size:18px;'>SVPMS &bull; DIGITAL VISITOR PASS</h2>
+                    </div>
+                    <div style='padding:20px;background:#ffffff;'>
+                        <p>Hello <strong>{HttpUtility.HtmlEncode(fullName)}</strong>,</p>
+                        <p>Your visitor pass has been verified and generated. Present your Pass ID or QR code at the security checkpoint upon arrival.</p>
+                        <table style='width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;'>
+                            <tr><td style='padding:6px 0;color:#64748b;'>Pass Reference:</td><td style='font-weight:700;color:#2563eb;'>{HttpUtility.HtmlEncode(actualPassId)}</td></tr>
+                            <tr><td style='padding:6px 0;color:#64748b;'>Host Employee:</td><td>{HttpUtility.HtmlEncode(row["HostName"].ToString())}</td></tr>
+                            <tr><td style='padding:6px 0;color:#64748b;'>Visit Date:</td><td>{HttpUtility.HtmlEncode(row["VisitDate"].ToString())} at {HttpUtility.HtmlEncode(row["VisitTime"].ToString())}</td></tr>
+                            <tr><td style='padding:6px 0;color:#64748b;'>Purpose:</td><td>{HttpUtility.HtmlEncode(row["Purpose"].ToString())}</td></tr>
+                            <tr><td style='padding:6px 0;color:#64748b;'>Security Token:</td><td><code>{HttpUtility.HtmlEncode(row["QrToken"].ToString())}</code></td></tr>
+                        </table>
+                    </div>
+                </div>";
+
+            bool sent = EmailHelper.SendEmail(email, $"Your SVPMS Digital QR Pass - {actualPassId}", html, out string errMsg);
+
+            SendJson(context, new
+            {
+                success = true,
+                smtpSent = sent,
+                message = sent
+                    ? $"Digital QR Pass emailed to {email}."
+                    : $"QR Pass email archived locally for {email} (configure SMTP in Web.config to send live emails)."
+            });
         }
         #endregion
 
