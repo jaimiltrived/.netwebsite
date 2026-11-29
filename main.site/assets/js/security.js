@@ -398,7 +398,7 @@ function confirmVisitorExit(visitorId) {
     let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
     const idx = visitors.findIndex(v => v.id === visitorId);
     if (idx !== -1) {
-        visitors[idx].status = 'Exited';
+        visitors[idx].status = 'Completed';
         visitors[idx].exitTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
 

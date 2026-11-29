@@ -37,7 +37,7 @@ function initPublicVisitorRegistration() {
         const time = document.getElementById('pubTime').value;
 
         const newVisitor = {
-            id: 'VP-PUB' + Math.floor(1000 + Math.random() * 9000),
+            id: 'VIS-2026-' + Math.floor(100000 + Math.random() * 900000),
             name,
             email,
             phone,
@@ -47,7 +47,7 @@ function initPublicVisitorRegistration() {
             purpose,
             date,
             time,
-            status: 'Pending', // Public registration requires host verification first
+            status: 'Pending Review', // Initial review state
             photo: document.getElementById('avatar-preview-img')?.src || 'https://placehold.co/150x150/06b6d4/ffffff?text=' + name.split(' ').map(n=>n[0]).join(''),
             idProof: 'https://placehold.co/400x250/06b6d4/ffffff?text=Public+ID',
             entryTime: '',
@@ -68,8 +68,8 @@ function initPublicVisitorRegistration() {
         }
 
         Swal.fire({
-            title: 'Request Submitted!',
-            text: `Your visit request has been sent for employee host approval. Your Pass ID is ${newVisitor.id}.`,
+            title: 'Registration Successful!',
+            text: `Your visit reference number is ${newVisitor.id}. Initial status: Pending Review.`,
             icon: 'success',
             confirmButtonColor: '#2563EB',
             confirmButtonText: 'Track Status'
@@ -136,36 +136,43 @@ async function loadVisitorStatusTimeline() {
         return;
     }
 
-    const status = visitor.status;
+    const status = visitor.status || 'Pending Review';
+    const statusNorm = status.toLowerCase().trim();
     let s1 = '', s2 = '', s3 = '', s4 = '', s5 = '';
     
-    if (status === 'Pending') {
+    if (statusNorm === 'draft') {
+        s1 = 'active';
+    } else if (statusNorm === 'pending' || statusNorm === 'pending review') {
         s1 = 'completed'; 
         s2 = 'active';    
-    } else if (status === 'Approved') {
+    } else if (statusNorm === 'under verification' || statusNorm === 'pending approval') {
+        s1 = 'completed';
+        s2 = 'active';
+    } else if (statusNorm === 'approved' || statusNorm === 'pass generated') {
         s1 = 'completed';
         s2 = 'completed';
         s3 = 'active';    
-    } else if (status === 'Inside') {
+    } else if (statusNorm === 'inside' || statusNorm === 'checked in') {
         s1 = 'completed';
         s2 = 'completed';
         s3 = 'completed';
         s4 = 'active';    
-    } else if (status === 'Exited') {
+    } else if (statusNorm === 'completed' || statusNorm === 'exited') {
         s1 = 'completed';
         s2 = 'completed';
         s3 = 'completed';
         s4 = 'completed';
         s5 = 'completed'; 
-    } else if (status === 'Rejected') {
+    } else if (statusNorm === 'rejected' || statusNorm === 'cancelled' || statusNorm === 'expired') {
         s1 = 'completed';
         s2 = 'completed';
         s3 = 'rejected';
     }
 
-    // Dynamic QR generation if approved or checked in
+    // Dynamic QR generation if approved, pass generated, or inside
     let qrSectionHtml = '';
-    if (status === 'Approved' || status === 'Inside') {
+    const canShowQr = statusNorm === 'approved' || statusNorm === 'pass generated' || statusNorm === 'inside' || statusNorm === 'checked in';
+    if (canShowQr) {
         qrSectionHtml = `
             <div class="mt-4 pt-4 border-top text-center" data-aos="zoom-in">
                 <h6 class="text-bold text-color-primary mb-3"><i class="bi bi-qr-code-scan"></i> Your Digital Security Pass Card</h6>

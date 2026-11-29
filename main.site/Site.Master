@@ -62,23 +62,23 @@
                 
                 <div class="offcanvas-body">
                     <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-2">
-                        <li class="nav-item"><a class="nav-link text-semibold" href="<%= ResolveUrl("~/Default.aspx") %>">Home</a></li>
+                        <li class="nav-item"><a class="nav-link text-semibold" href="<%= ResolveUrl("~/index.aspx") %>">Home</a></li>
                         <li class="nav-item"><a class="nav-link text-semibold" href="<%= ResolveUrl("~/features.aspx") %>">Features</a></li>
                         <li class="nav-item"><a class="nav-link text-semibold" href="<%= ResolveUrl("~/how-it-works.aspx") %>">How It Works</a></li>
                         <li class="nav-item"><a class="nav-link text-semibold" href="<%= ResolveUrl("~/pricing.aspx") %>">Pricing</a></li>
-                        <li class="nav-item"><a class="nav-link text-semibold" href="<%= ResolveUrl("~/about.aspx") %>">About</a></li>
+                        <li class="nav-item"><a class="nav-link text-semibold" href="<%= ResolveUrl("~/security.aspx") %>">Security</a></li>
                         <li class="nav-item"><a class="nav-link text-semibold" href="<%= ResolveUrl("~/faq.aspx") %>">FAQ</a></li>
-                        <li class="nav-item"><a class="nav-link text-semibold" href="<%= ResolveUrl("~/contact.aspx") %>">Contact</a></li>
+                        <li class="nav-item"><a class="nav-link text-semibold" href="<%= ResolveUrl("~/Contact.aspx") %>">Contact</a></li>
                     </ul>
                     
-                    <div class="d-flex align-items-center gap-3 mt-3 mt-lg-0">
+                    <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
                         <!-- Theme Toggle Button -->
-                        <button id="theme-toggle" class="btn btn-sm btn-link text-color-secondary p-0 border-0" type="button" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Toggle Dark/Light Mode">
+                        <button id="theme-toggle" class="btn btn-sm btn-link text-color-secondary p-0 border-0 me-2" type="button" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Toggle Dark/Light Mode">
                             <i class="bi bi-moon-fill fs-5"></i>
                         </button>
-                        <a href="<%= ResolveUrl("~/visitor/index.aspx") %>" class="btn btn-outline-secondary px-3 text-semibold">Visitor Portal</a>
-                        <a href="<%= ResolveUrl("~/register.aspx") %>" class="btn btn-outline-primary px-3 text-semibold">Register</a>
-                        <a href="<%= ResolveUrl("~/login.aspx") %>" class="btn btn-primary px-4 text-semibold shadow-sm">Sign In</a>
+                        <a href="<%= ResolveUrl("~/visitor/status.aspx") %>" class="btn btn-outline-secondary px-3 text-semibold fs-7">Track Visit</a>
+                        <a href="<%= ResolveUrl("~/visitor/register.aspx") %>" class="btn btn-outline-primary px-3 text-semibold fs-7">Register Visit</a>
+                        <a href="<%= ResolveUrl("~/login.aspx") %>" class="btn btn-primary px-3 text-semibold shadow-sm fs-7">Staff Login</a>
                     </div>
                 </div>
             </div>

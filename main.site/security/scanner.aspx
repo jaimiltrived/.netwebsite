@@ -123,7 +123,8 @@
 
                             <!-- Mock Actions Grid -->
                             <div class="d-flex gap-2 mb-4 justify-content-center flex-wrap">
-                                <button onclick="simulateScan('VP-264025')" class="btn btn-premium btn-premium-primary fs-7"><i class="bi bi-qr-code"></i> Scan Approved Pass</button>
+                                <button onclick="simulateScan('VIS-2026-000124')" class="btn btn-premium btn-premium-primary fs-7"><i class="bi bi-qr-code"></i> Scan Rahul Shah (VIS-2026-000124)</button>
+                                <button onclick="simulateScan('VP-264025')" class="btn btn-premium btn-premium-outline fs-7"><i class="bi bi-check2-circle"></i> Scan Approved (VP-264025)</button>
                                 <button onclick="simulateScan('VP-264027')" class="btn btn-premium btn-premium-secondary fs-7"><i class="bi bi-box-arrow-left"></i> Scan Exit Pass</button>
                                 <button onclick="simulateScan('VP-264029')" class="btn btn-premium btn-premium-danger fs-7"><i class="bi bi-slash-circle"></i> Scan Banned Pass</button>
                             </div>

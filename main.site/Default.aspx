@@ -11,17 +11,17 @@
                 <!-- Hero Left -->
                 <div class="col-lg-6 text-start" data-aos="fade-right">
                     <span class="badge bg-primary bg-opacity-10 text-primary text-semibold px-3 py-2 rounded-pill mb-3">
-                        Smart Visitor Management
+                        SMART VISITOR MANAGEMENT
                     </span>
                     <h1 class="text-extrabold text-color-primary display-4 mb-3" style="line-height: 1.15;">
-                        Welcome Every Visitor.<br>Secure Every Visit.
+                        Every visit starts with a better welcome.
                     </h1>
                     <p class="text-color-secondary fs-5 mb-4" style="max-width: 540px;">
-                        SVPMS helps organizations manage visitor registration, approvals, QR passes, entry verification and visitor security from one simple platform.
+                        Simplify visitor registration, approvals, digital passes, and secure entry with one connected visitor management platform.
                     </p>
                     <div class="d-flex gap-3 flex-wrap">
-                        <a href="visitor/register.aspx" class="btn btn-primary btn-lg px-4 py-3 text-semibold">Register Your Visit</a>
-                        <a href="visitor/status.aspx" class="btn btn-outline-secondary btn-lg px-4 py-3 text-semibold">Track Visit</a>
+                        <a href="visitor/register.aspx" class="btn btn-primary btn-lg px-4 py-3 text-semibold">Register Your Visit &rarr;</a>
+                        <a href="visitor/status.aspx" class="btn btn-outline-secondary btn-lg px-4 py-3 text-semibold">Track a Visit</a>
                     </div>
                 </div>
                 
@@ -457,11 +457,4 @@
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="ScriptsContent" runat="server">
-<script>
-        // Redirect active staff session immediately
-        const activeRole = localStorage.getItem('svpms_role');
-        if (activeRole) {
-            window.location.href = `${activeRole}/dashboard.aspx`;
-        }
-    </script>
 </asp:Content>

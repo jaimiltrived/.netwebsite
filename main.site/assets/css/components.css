@@ -152,27 +152,35 @@
     background-color: currentColor;
 }
 
-.status-chip.approved {
+.status-chip.approved,
+.status-chip.pass-generated {
     background-color: rgba(34, 197, 150, 0.12);
     color: var(--success);
 }
 
-.status-chip.pending {
+.status-chip.pending,
+.status-chip.pending-review,
+.status-chip.under-verification,
+.status-chip.pending-approval {
     background-color: rgba(245, 158, 11, 0.12);
     color: var(--warning);
 }
 
-.status-chip.rejected {
+.status-chip.rejected,
+.status-chip.cancelled {
     background-color: rgba(239, 68, 68, 0.12);
     color: var(--danger);
 }
 
-.status-chip.inside {
+.status-chip.inside,
+.status-chip.checked-in {
     background-color: rgba(37, 99, 235, 0.12);
     color: var(--primary);
 }
 
-.status-chip.exited {
+.status-chip.exited,
+.status-chip.completed,
+.status-chip.expired {
     background-color: rgba(148, 163, 184, 0.15);
     color: var(--text-secondary);
 }

@@ -408,7 +408,7 @@
             const photoSrc = photoPreview.src;
             const idProofSrc = idPreview.src || 'https://placehold.co/400x250/06b6d4/ffffff?text=Uploaded+Identity+Proof';
 
-            let generatedPassId = 'VP-PUB' + Math.floor(1000 + Math.random() * 9000);
+            let generatedPassId = 'VIS-2026-' + Math.floor(100000 + Math.random() * 900000);
 
             const newVisitor = {
                 id: generatedPassId,
@@ -421,7 +421,7 @@
                 purpose,
                 date,
                 time,
-                status: 'Pending',
+                status: 'Pending Review',
                 photo: photoSrc,
                 idProof: idProofSrc,
                 entryTime: '',
@@ -447,11 +447,11 @@
             localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
 
             Swal.fire({
-                title: 'Visit request submitted!',
-                text: `Your visit registration reference ID is ${generatedPassId}. Click proceed to track status.`,
+                title: 'Registration Successful!',
+                text: `Your visit reference number is ${generatedPassId}. Initial status: Pending Review.`,
                 icon: 'success',
                 confirmButtonColor: '#2563EB',
-                confirmButtonText: 'Track Visit'
+                confirmButtonText: 'Track Status'
             }).then(() => {
                 window.location.href = `status.aspx?visitorId=${generatedPassId}`;
             });

@@ -196,7 +196,7 @@ namespace main.site
         {
             string totalVisitors = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors")?.ToString() ?? "0";
             string todayVisitors = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors WHERE VisitDate = CURDATE()")?.ToString() ?? "0";
-            string pendingApprovals = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors WHERE Status = 'Pending'")?.ToString() ?? "0";
+            string pendingApprovals = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors WHERE Status IN ('Pending', 'Pending Review', 'Under Verification', 'Pending Approval')")?.ToString() ?? "0";
             string visitorsInside = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors WHERE Status = 'Inside'")?.ToString() ?? "0";
             string totalEmployees = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Employees")?.ToString() ?? "0";
             string totalGates = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Gates")?.ToString() ?? "0";
@@ -586,7 +586,11 @@ namespace main.site
                 if (dObj != null) deptId = Convert.ToInt32(dObj);
             }
 
-            string passId = "VP-" + new Random().Next(264030, 999999);
+            string passId = body?["id"]?.ToString();
+            if (string.IsNullOrWhiteSpace(passId))
+            {
+                passId = "VIS-2026-" + new Random().Next(100000, 999999);
+            }
             string qrToken = "TOKEN-" + passId.Replace("-", "");
 
             string insert = @"
@@ -747,7 +751,7 @@ namespace main.site
             int visitorId = Convert.ToInt32(vObj);
 
             // Update visitor
-            DbHelper.ExecuteNonQuery("UPDATE tbl_Visitors SET Status = 'Exited', ExitTime = NOW() WHERE VisitorId = @vid", new MySqlParameter("@vid", visitorId));
+            DbHelper.ExecuteNonQuery("UPDATE tbl_Visitors SET Status = 'Completed', ExitTime = NOW() WHERE VisitorId = @vid", new MySqlParameter("@vid", visitorId));
 
             // Log
             string ins = "INSERT INTO tbl_VisitorLogs (PassId, VisitorId, GateId, ScanType, VerifyingOfficer, Remarks) VALUES (@pid, @vid, @gid, 'Check-Out', @off, @rem)";
@@ -758,7 +762,7 @@ namespace main.site
                 new MySqlParameter("@off", officer),
                 new MySqlParameter("@rem", remarks));
 
-            SendJson(context, new { success = true, message = "Check-Out recorded successfully", status = "Exited" });
+            SendJson(context, new { success = true, message = "Check-Out recorded successfully", status = "Completed" });
         }
 
         private void HandleGetLogs(HttpContext context)
