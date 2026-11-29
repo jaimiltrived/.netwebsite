@@ -207,7 +207,7 @@ function initReceptionistCharts() {
             if (visitors && visitors.length > 0) {
                 insideCount = visitors.filter(v => v.status === 'Inside').length;
                 expectedCount = visitors.filter(v => v.status === 'Approved' || v.status === 'Pending').length;
-                completedCount = visitors.filter(v => v.status === 'Exited').length;
+                completedCount = visitors.filter(v => v.status === 'Exited' || v.status === 'Completed').length;
             }
         } catch (e) {
             console.warn('Could not read visitors for chart metrics:', e);

@@ -51,35 +51,35 @@ function initScanner() {
 
                     if (verifyRes.success && verifyRes.visitor) {
                         const v = verifyRes.visitor;
-                        const vStatus = v.Status || v.status;
+                        const vStatus = (v.Status || v.status || '').trim();
                         const vId = v.PassId || v.id;
 
-                        if (vStatus === 'Approved') {
+                        if (vStatus === 'Approved' || vStatus === 'Pass Generated') {
                             window.location.href = `entry-verification.aspx?visitorId=${encodeURIComponent(vId)}`;
                             return;
-                        } else if (vStatus === 'Inside') {
+                        } else if (vStatus === 'Inside' || vStatus === 'Checked In') {
                             window.location.href = `exit-verification.aspx?visitorId=${encodeURIComponent(vId)}`;
                             return;
-                        } else if (vStatus === 'Pending') {
+                        } else if (vStatus === 'Pending' || vStatus === 'Pending Review' || vStatus === 'Under Verification' || vStatus === 'Pending Approval') {
                             Swal.fire({
                                 title: 'Entry Denied',
-                                text: `Visitor ${v.FullName} has not been approved by the host employee yet.`,
+                                text: `Visitor ${v.FullName} (${vStatus}) has not been approved by staff yet.`,
                                 icon: 'warning',
                                 confirmButtonColor: '#F59E0B'
                             });
                             return;
-                        } else if (vStatus === 'Rejected') {
+                        } else if (vStatus === 'Rejected' || vStatus === 'Cancelled') {
                             Swal.fire({
                                 title: 'Entry Blocked',
-                                text: `Visiting request for ${v.FullName} has been Rejected.`,
+                                text: `Visiting request for ${v.FullName} is ${vStatus}.`,
                                 icon: 'error',
                                 confirmButtonColor: '#EF4444'
                             });
                             return;
-                        } else if (vStatus === 'Exited') {
+                        } else if (vStatus === 'Exited' || vStatus === 'Completed' || vStatus === 'Expired') {
                             Swal.fire({
-                                title: 'Expired Pass',
-                                text: `Visitor ${v.FullName} has already checked out. This pass is no longer active.`,
+                                title: vStatus === 'Expired' ? 'Expired Pass' : 'Visit Completed',
+                                text: `Visitor ${v.FullName} pass status is '${vStatus}'. This pass is no longer active for entry.`,
                                 icon: 'info',
                                 confirmButtonColor: '#06B6D4'
                             });
@@ -113,28 +113,28 @@ function initScanner() {
         }
 
         // Direct based on status
-        if (visitor.status === 'Approved') {
+        if (visitor.status === 'Approved' || visitor.status === 'Pass Generated') {
             window.location.href = `entry-verification.aspx?visitorId=${visitor.id}`;
-        } else if (visitor.status === 'Inside') {
+        } else if (visitor.status === 'Inside' || visitor.status === 'Checked In') {
             window.location.href = `exit-verification.aspx?visitorId=${visitor.id}`;
-        } else if (visitor.status === 'Pending') {
+        } else if (['Pending', 'Pending Review', 'Under Verification', 'Pending Approval'].includes(visitor.status)) {
             Swal.fire({
                 title: 'Entry Denied',
-                text: `Visitor ${visitor.name} has not been approved by the host employee yet.`,
+                text: `Visitor ${visitor.name} (${visitor.status}) has not been approved yet.`,
                 icon: 'warning',
                 confirmButtonColor: '#F59E0B'
             });
-        } else if (visitor.status === 'Rejected') {
+        } else if (visitor.status === 'Rejected' || visitor.status === 'Cancelled') {
             Swal.fire({
                 title: 'Entry Blocked',
-                text: `Visiting request for ${visitor.name} has been Rejected.`,
+                text: `Visiting request for ${visitor.name} is ${visitor.status}.`,
                 icon: 'error',
                 confirmButtonColor: '#EF4444'
             });
-        } else if (visitor.status === 'Exited') {
+        } else if (visitor.status === 'Exited' || visitor.status === 'Completed' || visitor.status === 'Expired') {
             Swal.fire({
-                title: 'Expired Pass',
-                text: `Visitor ${visitor.name} has already checked out. This pass is no longer active.`,
+                title: 'Pass Inactive',
+                text: `Visitor ${visitor.name} pass status is '${visitor.status}'.`,
                 icon: 'info',
                 confirmButtonColor: '#06B6D4'
             });
@@ -241,41 +241,53 @@ async function initEntryVerification() {
     }
 }
 
-function allowVisitorEntry(visitorId) {
+async function allowVisitorEntry(visitorId) {
+    const officer = localStorage.getItem('svpms_name') || 'Officer Vikram Singh';
+    if (window.SVPMS && window.SVPMS.apiPost) {
+        const res = await window.SVPMS.apiPost('gate_checkin', { passId: visitorId, officer: officer, gateId: 1, remarks: 'Check-in entry allowed by security officer' });
+        if (res && !res.success) {
+            Swal.fire({
+                title: res.isBlacklisted ? '🚨 BLACKLIST ALERT!' : 'Entry Denied',
+                text: res.message || 'Could not allow gate entry.',
+                icon: 'error',
+                confirmButtonColor: '#EF4444'
+            });
+            return;
+        }
+    }
+
     let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
     const idx = visitors.findIndex(v => v.id === visitorId);
+    const visitorName = idx !== -1 ? visitors[idx].name : visitorId;
+    const entryTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
     if (idx !== -1) {
         visitors[idx].status = 'Inside';
-        visitors[idx].entryTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        visitors[idx].entryTime = entryTime;
         localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
-
-        const officer = localStorage.getItem('svpms_name') || 'Officer Vikram Singh';
-        if (window.SVPMS && window.SVPMS.apiPost) {
-            window.SVPMS.apiPost('gate_checkin', { passId: visitorId, officer: officer, gateId: 1, remarks: 'Check-in entry allowed by security officer' });
-        }
 
         // Add to entry logs
         let entryLogs = JSON.parse(localStorage.getItem('svpms_entry_logs') || '[]');
         entryLogs.unshift({
             id: visitorId,
-            name: visitors[idx].name,
+            name: visitorName,
             photo: visitors[idx].photo,
             gate: 'Main Gate A',
             date: new Date().toLocaleDateString(),
-            time: visitors[idx].entryTime,
+            time: entryTime,
             officer: officer
         });
         localStorage.setItem('svpms_entry_logs', JSON.stringify(entryLogs));
-
-        Swal.fire({
-            title: 'Entry Recorded!',
-            text: `${visitors[idx].name} checked-in successfully.`,
-            icon: 'success',
-            confirmButtonColor: '#2563EB'
-        }).then(() => {
-            window.location.href = 'dashboard.aspx';
-        });
     }
+
+    Swal.fire({
+        title: 'Entry Recorded!',
+        text: `${visitorName} checked-in successfully.`,
+        icon: 'success',
+        confirmButtonColor: '#2563EB'
+    }).then(() => {
+        window.location.href = 'dashboard.aspx';
+    });
 }
 
 function rejectVisitorEntry(visitorId) {
@@ -394,41 +406,53 @@ async function initExitVerification() {
     }
 }
 
-function confirmVisitorExit(visitorId) {
+async function confirmVisitorExit(visitorId) {
+    const officer = localStorage.getItem('svpms_name') || 'Officer Vikram Singh';
+    if (window.SVPMS && window.SVPMS.apiPost) {
+        const res = await window.SVPMS.apiPost('gate_checkout', { passId: visitorId, officer: officer, gateId: 1, remarks: 'Check-out exit logged' });
+        if (res && !res.success) {
+            Swal.fire({
+                title: 'Exit Denied',
+                text: res.message || 'Could not record exit.',
+                icon: 'warning',
+                confirmButtonColor: '#F59E0B'
+            });
+            return;
+        }
+    }
+
     let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
     const idx = visitors.findIndex(v => v.id === visitorId);
+    const visitorName = idx !== -1 ? visitors[idx].name : visitorId;
+    const exitTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
     if (idx !== -1) {
         visitors[idx].status = 'Completed';
-        visitors[idx].exitTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        visitors[idx].exitTime = exitTime;
         localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
-
-        const officer = localStorage.getItem('svpms_name') || 'Officer Vikram Singh';
-        if (window.SVPMS && window.SVPMS.apiPost) {
-            window.SVPMS.apiPost('gate_checkout', { passId: visitorId, officer: officer, gateId: 1, remarks: 'Check-out exit logged' });
-        }
 
         // Add to exit logs
         let exitLogs = JSON.parse(localStorage.getItem('svpms_exit_logs') || '[]');
         exitLogs.unshift({
             id: visitorId,
-            name: visitors[idx].name,
+            name: visitorName,
             photo: visitors[idx].photo,
             gate: 'Main Gate A',
             date: new Date().toLocaleDateString(),
-            time: visitors[idx].exitTime,
+            time: exitTime,
             officer: officer
         });
         localStorage.setItem('svpms_exit_logs', JSON.stringify(exitLogs));
-
-        Swal.fire({
-            title: 'Exit Completed!',
-            text: `${visitors[idx].name} checked-out successfully.`,
-            icon: 'success',
-            confirmButtonColor: '#2563EB'
-        }).then(() => {
-            window.location.href = 'dashboard.aspx';
-        });
     }
+
+    Swal.fire({
+        title: 'Exit Completed!',
+        text: `${visitorName} checked-out successfully.`,
+        icon: 'success',
+        confirmButtonColor: '#2563EB'
+    }).then(() => {
+        window.location.href = 'dashboard.aspx';
+    });
 }
 
 // Incident Report form submit

@@ -1,12 +1,12 @@
 -- ============================================================================
 -- SMART VISITOR PASS MANAGEMENT SYSTEM (SVPMS)
--- Database Name: svpms_db
+-- Database Name: dotnet
 -- Target RDBMS: MySQL / MariaDB (phpMyAdmin Compatible)
 -- Engine: InnoDB, Charset: utf8mb4
 -- ============================================================================
 
-CREATE DATABASE IF NOT EXISTS `svpms_db` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `svpms_db`;
+CREATE DATABASE IF NOT EXISTS `dotnet` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE `dotnet`;
 
 -- Drop existing tables in reverse foreign key order if needed
 SET FOREIGN_KEY_CHECKS = 0;
@@ -118,10 +118,14 @@ CREATE TABLE `tbl_Visitors` (
     `DepartmentId` INT NULL,
     `VisitDate` DATE NOT NULL,
     `VisitTime` VARCHAR(20) NOT NULL,
-    `Status` VARCHAR(20) DEFAULT 'Pending',        -- 'Pending', 'Approved', 'Inside', 'Exited', 'Rejected'
+    `Status` VARCHAR(30) DEFAULT 'Pending Review', -- 'Draft', 'Pending Review', 'Under Verification', 'Approved', 'Pass Generated', 'Inside', 'Completed', 'Rejected', 'Cancelled', 'Expired'
     `PhotoUrl` VARCHAR(500) NULL,
     `IdProofUrl` VARCHAR(500) NULL,
     `QrToken` VARCHAR(255) NULL,
+    `EmailVerified` TINYINT(1) NOT NULL DEFAULT 0,
+    `VerificationOtp` VARCHAR(10) NULL,
+    `OtpExpiresAt` DATETIME NULL,
+    `RejectionReason` VARCHAR(255) NULL,
     `EntryTime` DATETIME NULL,
     `ExitTime` DATETIME NULL,
     `CreatedAt` DATETIME DEFAULT CURRENT_TIMESTAMP,

@@ -31,7 +31,7 @@
         function loadApprovalsList() {
             const container = document.getElementById('reception-approvals-grid');
             const visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
-            const pending = visitors.filter(v => v.status === 'Pending');
+            const pending = visitors.filter(v => ['Pending', 'Pending Review', 'Under Verification', 'Pending Approval'].includes(v.status));
 
             container.innerHTML = '';
 
@@ -78,6 +78,7 @@
                         <div class="d-flex gap-2 mt-4 pt-3 border-top">
                             <button onclick="handleApprove('${v.id}')" class="btn btn-sm btn-premium btn-premium-primary flex-grow-1"><i class="bi bi-check-lg"></i> Approve</button>
                             <button onclick="handleReject('${v.id}')" class="btn btn-sm btn-premium btn-premium-outline text-danger flex-grow-1"><i class="bi bi-x-lg"></i> Reject</button>
+                            <button onclick="requestCorrectionVisitor('${v.id}', false)" class="btn btn-sm btn-premium btn-premium-outline text-warning" title="Request Correction"><i class="bi bi-pencil-square"></i></button>
                             <a href="visitor-details.aspx?visitorId=${v.id}" class="btn btn-sm btn-premium btn-premium-outline"><i class="bi bi-eye"></i></a>
                         </div>
                     </div>

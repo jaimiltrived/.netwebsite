@@ -34,7 +34,7 @@
             if (!container) return;
 
             const visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
-            const pending = visitors.filter(v => v.status === 'Pending');
+            const pending = visitors.filter(v => ['Pending', 'Pending Review', 'Under Verification', 'Pending Approval'].includes(v.status));
 
             container.innerHTML = '';
 

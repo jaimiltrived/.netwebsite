@@ -221,7 +221,7 @@
         }).then(async (result) => {
             if (result.isConfirmed) {
                 if (window.SVPMS && window.SVPMS.apiPost) {
-                    await window.SVPMS.apiPost('update_visitor_status', { id: visitorId, status: 'Rejected' });
+                    await window.SVPMS.apiPost('update_visitor_status', { id: visitorId, status: 'Rejected', reason: result.value });
                 }
                 let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
                 const idx = visitors.findIndex(v => v.id === visitorId);
@@ -235,6 +235,37 @@
                 if (refresh) {
                     setTimeout(() => location.reload(), 1000);
                 }
+            }
+        });
+    };
+
+    window.requestCorrectionVisitor = function (visitorId, refresh = true) {
+        Swal.fire({
+            title: 'Request Correction / Info',
+            text: 'Specify what document or detail the visitor needs to correct:',
+            input: 'text',
+            inputPlaceholder: 'e.g. Please re-upload clearer government ID...',
+            showCancelButton: true,
+            confirmButtonColor: '#F59E0B',
+            confirmButtonText: 'Send Request',
+            inputValidator: (value) => {
+                if (!value) return 'Please specify the correction needed!';
+            }
+        }).then(async (result) => {
+            if (result.isConfirmed) {
+                if (window.SVPMS && window.SVPMS.apiPost) {
+                    await window.SVPMS.apiPost('update_visitor_status', { id: visitorId, status: 'Under Verification', reason: result.value });
+                }
+                let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
+                const idx = visitors.findIndex(v => v.id === visitorId);
+                if (idx !== -1) {
+                    visitors[idx].status = 'Under Verification';
+                    localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
+                    if (typeof showWarningToast === 'function') {
+                        showWarningToast('Correction request recorded.');
+                    }
+                }
+                if (refresh) setTimeout(() => location.reload(), 1000);
             }
         });
     };

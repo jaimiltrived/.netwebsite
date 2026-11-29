@@ -71,7 +71,8 @@ namespace main.site
                         return;
                     }
 
-                    // 3. Insert real user into tbl_Users in MySQL 'dotnet' database
+                    // 3. Insert real user into tbl_Users in MySQL 'dotnet' database with hashed password
+                    string hashedPwd = DbHelper.HashPassword(password);
                     string insertSql = @"
                         INSERT INTO tbl_Users (Username, PasswordHash, FullName, Email, RoleId, Status, CreatedAt, LastLoginAt)
                         VALUES (@uname, @pwd, @fullName, @email, @rid, 'Active', NOW(), NOW());
@@ -79,7 +80,7 @@ namespace main.site
 
                     object newUserIdObj = DbHelper.ExecuteScalar(insertSql,
                         new MySqlParameter("@uname", username),
-                        new MySqlParameter("@pwd", password),
+                        new MySqlParameter("@pwd", hashedPwd),
                         new MySqlParameter("@fullName", fullName),
                         new MySqlParameter("@email", email),
                         new MySqlParameter("@rid", roleId)

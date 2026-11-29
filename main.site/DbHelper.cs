@@ -1,6 +1,8 @@
 using System;
 using System.Configuration;
 using System.Data;
+using System.Security.Cryptography;
+using System.Text;
 using MySqlConnector;
 using Newtonsoft.Json;
 
@@ -101,6 +103,29 @@ namespace main.site
         public static string ToJson(DataTable dt)
         {
             return JsonConvert.SerializeObject(dt, Formatting.Indented);
+        }
+
+        public static string HashPassword(string plain)
+        {
+            if (string.IsNullOrEmpty(plain)) return "";
+            using (var sha = SHA256.Create())
+            {
+                byte[] bytes = sha.ComputeHash(Encoding.UTF8.GetBytes("SVPMS_SALT_" + plain));
+                var sb = new StringBuilder(bytes.Length * 2);
+                foreach (byte b in bytes)
+                {
+                    sb.Append(b.ToString("x2"));
+                }
+                return sb.ToString();
+            }
+        }
+
+        public static bool VerifyPassword(string plain, string stored)
+        {
+            if (string.IsNullOrEmpty(plain) || string.IsNullOrEmpty(stored)) return false;
+            // Support both hashed passwords and legacy plaintext seed passwords
+            return string.Equals(stored, HashPassword(plain), StringComparison.OrdinalIgnoreCase)
+                || string.Equals(stored, plain, StringComparison.Ordinal);
         }
     }
 }

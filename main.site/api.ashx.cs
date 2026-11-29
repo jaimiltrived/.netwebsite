@@ -16,9 +16,6 @@ namespace main.site
         public void ProcessRequest(HttpContext context)
         {
             context.Response.ContentType = "application/json; charset=utf-8";
-            context.Response.AddHeader("Access-Control-Allow-Origin", "*");
-            context.Response.AddHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-            context.Response.AddHeader("Access-Control-Allow-Headers", "Content-Type");
 
             if (context.Request.HttpMethod == "OPTIONS")
             {
@@ -48,6 +45,14 @@ namespace main.site
                     }
                 }
                 catch { }
+            }
+
+            // Server-side Session & Role Authorization Check
+            if (!IsActionAuthorized(context, action.ToLower()))
+            {
+                context.Response.StatusCode = 403;
+                SendJson(context, new { success = false, message = "Unauthorized: Active staff session with sufficient privileges required." });
+                return;
             }
 
             try
@@ -199,8 +204,53 @@ namespace main.site
             }
             catch (Exception ex)
             {
-                SendJson(context, new { success = false, message = ex.Message, detail = ex.ToString() });
+                System.Diagnostics.Debug.WriteLine("API Error [" + action + "]: " + ex.ToString());
+                SendJson(context, new { success = false, message = ex.Message });
             }
+        }
+
+        private bool IsActionAuthorized(HttpContext context, string action)
+        {
+            // Public / Visitor self-service actions
+            switch (action)
+            {
+                case "login":
+                case "logout":
+                case "register_user":
+                case "get_options":
+                case "get_employees":
+                case "get_departments":
+                case "get_buildings":
+                case "get_gates":
+                case "register_visitor":
+                case "get_visitor_by_id":
+                case "send_email_otp":
+                case "verify_email_otp":
+                    return true;
+            }
+
+            string role = (context.Session?["Role"]?.ToString() ?? "").ToLower();
+            if (string.IsNullOrEmpty(role))
+            {
+                return false;
+            }
+
+            // Admin-only infrastructure management actions
+            switch (action)
+            {
+                case "save_employee":
+                case "delete_employee":
+                case "save_department":
+                case "delete_department":
+                case "save_building":
+                case "delete_building":
+                case "save_gate":
+                case "delete_gate":
+                    return role == "admin";
+            }
+
+            // General staff operations (admin, receptionist, security, host)
+            return role == "admin" || role.Contains("reception") || role.Contains("security") || role == "host";
         }
 
         #region KPI Handlers
@@ -523,11 +573,11 @@ namespace main.site
             }
             else if (filter == "inside")
             {
-                sql += " WHERE v.Status = 'Inside' ";
+                sql += " WHERE v.Status IN ('Inside', 'Checked In') ";
             }
             else if (filter == "pending")
             {
-                sql += " WHERE v.Status = 'Pending' ";
+                sql += " WHERE v.Status IN ('Pending', 'Pending Review', 'Under Verification', 'Pending Approval') ";
             }
 
             sql += " ORDER BY v.VisitorId DESC";
@@ -600,12 +650,45 @@ namespace main.site
                 if (dObj != null) deptId = Convert.ToInt32(dObj);
             }
 
-            string passId = body?["id"]?.ToString();
-            if (string.IsNullOrWhiteSpace(passId))
+            // Validate Visit Date is not in the past
+            if (DateTime.TryParse(dateStr, out DateTime parsedDate) && parsedDate.Date < DateTime.Today)
             {
-                passId = "VIS-2026-" + new Random().Next(100000, 999999);
+                SendJson(context, new { success = false, message = "Visit date cannot be in the past." });
+                return;
             }
-            string qrToken = "TOKEN-" + passId.Replace("-", "");
+
+            // Duplicate active request check
+            if (!string.IsNullOrWhiteSpace(email))
+            {
+                object dupCount = DbHelper.ExecuteScalar(
+                    "SELECT COUNT(*) FROM tbl_Visitors WHERE LOWER(Email) = LOWER(@em) AND VisitDate = @vd AND Status IN ('Pending', 'Pending Review', 'Under Verification', 'Approved', 'Pass Generated', 'Inside')",
+                    new MySqlParameter("@em", email.Trim()),
+                    new MySqlParameter("@vd", dateStr));
+                if (Convert.ToInt32(dupCount) > 0)
+                {
+                    SendJson(context, new { success = false, message = "An active visit request already exists for this email on the selected date." });
+                    return;
+                }
+            }
+
+            // Generate guaranteed unique Pass ID
+            string passId = "";
+            var rng = new Random();
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                string candidate = "VIS-2026-" + rng.Next(100000, 999999);
+                object exists = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors WHERE PassId = @pid", new MySqlParameter("@pid", candidate));
+                if (Convert.ToInt32(exists) == 0)
+                {
+                    passId = candidate;
+                    break;
+                }
+            }
+            if (string.IsNullOrEmpty(passId))
+            {
+                passId = "VIS-2026-" + DateTime.Now.ToString("HHmmss");
+            }
+            string qrToken = "TOKEN-" + Guid.NewGuid().ToString("N").Substring(0, 12).ToUpper();
 
             string insert = @"
                 INSERT INTO tbl_Visitors 
@@ -636,6 +719,7 @@ namespace main.site
         {
             string passId = body?["id"]?.ToString() ?? "";
             string newStatus = body?["status"]?.ToString() ?? "";
+            string reason = body?["reason"]?.ToString();
 
             if (string.IsNullOrEmpty(passId) || string.IsNullOrEmpty(newStatus))
             {
@@ -643,8 +727,9 @@ namespace main.site
                 return;
             }
 
-            DbHelper.ExecuteNonQuery("UPDATE tbl_Visitors SET Status = @status WHERE PassId = @id",
+            DbHelper.ExecuteNonQuery("UPDATE tbl_Visitors SET Status = @status, RejectionReason = COALESCE(@reason, RejectionReason) WHERE PassId = @id",
                 new MySqlParameter("@status", newStatus),
+                new MySqlParameter("@reason", (object)reason ?? DBNull.Value),
                 new MySqlParameter("@id", passId));
 
             SendJson(context, new { success = true, message = "Status updated to " + newStatus });
@@ -658,10 +743,18 @@ namespace main.site
             string host = body?["host"]?.ToString() ?? "";
             string status = body?["status"]?.ToString() ?? "";
 
-            string sql = "UPDATE tbl_Visitors SET FullName = @name, Company = @company, Status = @status WHERE PassId = @id";
+            int? hostId = null;
+            if (!string.IsNullOrWhiteSpace(host))
+            {
+                object hObj = DbHelper.ExecuteScalar("SELECT EmployeeId FROM tbl_Employees WHERE LOWER(FullName) LIKE LOWER(@h) LIMIT 1", new MySqlParameter("@h", "%" + host.Trim() + "%"));
+                if (hObj != null) hostId = Convert.ToInt32(hObj);
+            }
+
+            string sql = "UPDATE tbl_Visitors SET FullName = @name, Company = @company, HostEmployeeId = COALESCE(@hid, HostEmployeeId), Status = @status WHERE PassId = @id";
             DbHelper.ExecuteNonQuery(sql,
                 new MySqlParameter("@name", name),
                 new MySqlParameter("@company", company),
+                new MySqlParameter("@hid", (object)hostId ?? DBNull.Value),
                 new MySqlParameter("@status", status),
                 new MySqlParameter("@id", passId));
 
@@ -720,27 +813,76 @@ namespace main.site
 
         private void HandleGateCheckin(HttpContext context, JObject body)
         {
-            string passId = body?["passId"]?.ToString() ?? "";
-            string officer = body?["officer"]?.ToString() ?? "Security Officer";
-            int gateId = Convert.ToInt32(body?["gateId"]?.ToString() ?? "1");
+            string passId = (body?["passId"]?.ToString() ?? "").Trim();
+            string officer = body?["officer"]?.ToString() ?? (context.Session?["FullName"]?.ToString() ?? "Security Officer");
+            int gateId = int.TryParse(body?["gateId"]?.ToString(), out int g) ? g : 1;
             string remarks = body?["remarks"]?.ToString() ?? "Check-In verified via scanner";
 
-            // Get visitor id
-            object vObj = DbHelper.ExecuteScalar("SELECT VisitorId FROM tbl_Visitors WHERE PassId = @pid LIMIT 1", new MySqlParameter("@pid", passId));
-            if (vObj == null)
+            DataTable dt = DbHelper.ExecuteQuery(
+                "SELECT VisitorId, PassId, FullName, Status, DATE_FORMAT(VisitDate, '%Y-%m-%d') AS VisitDate FROM tbl_Visitors WHERE UPPER(TRIM(PassId)) = UPPER(@pid) LIMIT 1",
+                new MySqlParameter("@pid", passId));
+
+            if (dt.Rows.Count == 0)
             {
-                SendJson(context, new { success = false, message = "Pass ID not found" });
+                SendJson(context, new { success = false, message = "Pass ID not found." });
                 return;
             }
-            int visitorId = Convert.ToInt32(vObj);
 
-            // Update visitor
+            var row = dt.Rows[0];
+            int visitorId = Convert.ToInt32(row["VisitorId"]);
+            string actualPassId = row["PassId"].ToString();
+            string fullName = row["FullName"].ToString();
+            string currentStatus = row["Status"]?.ToString() ?? "";
+            string visitDateStr = row["VisitDate"]?.ToString() ?? "";
+
+            // 1. Blacklist enforcement (cannot be bypassed by manual entry)
+            object blObj = DbHelper.ExecuteScalar(
+                "SELECT Reason FROM tbl_Blacklist WHERE (PassId = @pid OR LOWER(VisitorName) = LOWER(@vname)) AND Status = 'Active' LIMIT 1",
+                new MySqlParameter("@pid", actualPassId),
+                new MySqlParameter("@vname", fullName));
+            if (blObj != null)
+            {
+                SendJson(context, new { success = false, isBlacklisted = true, message = "BLACKLIST ALERT: Entry prohibited (" + blObj.ToString() + ")." });
+                return;
+            }
+
+            // 2. Check if already inside
+            if (currentStatus.Equals("Inside", StringComparison.OrdinalIgnoreCase) || currentStatus.Equals("Checked In", StringComparison.OrdinalIgnoreCase))
+            {
+                SendJson(context, new { success = false, message = "Visitor is already checked in inside the facility." });
+                return;
+            }
+
+            // 3. Enforce approved / pass generated status
+            if (!currentStatus.Equals("Approved", StringComparison.OrdinalIgnoreCase) && !currentStatus.Equals("Pass Generated", StringComparison.OrdinalIgnoreCase))
+            {
+                SendJson(context, new { success = false, message = "Entry denied: Pass status is '" + currentStatus + "' (must be Approved or Pass Generated)." });
+                return;
+            }
+
+            // 4. Enforce visit date expiry
+            if (DateTime.TryParse(visitDateStr, out DateTime vDate) && vDate.Date < DateTime.Today)
+            {
+                DbHelper.ExecuteNonQuery("UPDATE tbl_Visitors SET Status = 'Expired' WHERE VisitorId = @vid", new MySqlParameter("@vid", visitorId));
+                SendJson(context, new { success = false, message = "Pass expired: Scheduled visit date (" + visitDateStr + ") has passed." });
+                return;
+            }
+
+            // 5. Validate Gate ID exists
+            object gateExists = DbHelper.ExecuteScalar("SELECT GateId FROM tbl_Gates WHERE GateId = @gid LIMIT 1", new MySqlParameter("@gid", gateId));
+            if (gateExists == null)
+            {
+                object firstGate = DbHelper.ExecuteScalar("SELECT GateId FROM tbl_Gates ORDER BY GateId ASC LIMIT 1");
+                gateId = firstGate != null ? Convert.ToInt32(firstGate) : 1;
+            }
+
+            // Update visitor status
             DbHelper.ExecuteNonQuery("UPDATE tbl_Visitors SET Status = 'Inside', EntryTime = NOW() WHERE VisitorId = @vid", new MySqlParameter("@vid", visitorId));
 
-            // Log
+            // Log entry
             string ins = "INSERT INTO tbl_VisitorLogs (PassId, VisitorId, GateId, ScanType, VerifyingOfficer, Remarks) VALUES (@pid, @vid, @gid, 'Check-In', @off, @rem)";
             DbHelper.ExecuteNonQuery(ins,
-                new MySqlParameter("@pid", passId),
+                new MySqlParameter("@pid", actualPassId),
                 new MySqlParameter("@vid", visitorId),
                 new MySqlParameter("@gid", gateId),
                 new MySqlParameter("@off", officer),
@@ -751,18 +893,40 @@ namespace main.site
 
         private void HandleGateCheckout(HttpContext context, JObject body)
         {
-            string passId = body?["passId"]?.ToString() ?? "";
-            string officer = body?["officer"]?.ToString() ?? "Security Officer";
-            int gateId = Convert.ToInt32(body?["gateId"]?.ToString() ?? "1");
+            string passId = (body?["passId"]?.ToString() ?? "").Trim();
+            string officer = body?["officer"]?.ToString() ?? (context.Session?["FullName"]?.ToString() ?? "Security Officer");
+            int gateId = int.TryParse(body?["gateId"]?.ToString(), out int g) ? g : 1;
             string remarks = body?["remarks"]?.ToString() ?? "Check-Out verified via scanner";
 
-            object vObj = DbHelper.ExecuteScalar("SELECT VisitorId FROM tbl_Visitors WHERE PassId = @pid LIMIT 1", new MySqlParameter("@pid", passId));
-            if (vObj == null)
+            DataTable dt = DbHelper.ExecuteQuery(
+                "SELECT VisitorId, PassId, Status FROM tbl_Visitors WHERE UPPER(TRIM(PassId)) = UPPER(@pid) LIMIT 1",
+                new MySqlParameter("@pid", passId));
+
+            if (dt.Rows.Count == 0)
             {
-                SendJson(context, new { success = false, message = "Pass ID not found" });
+                SendJson(context, new { success = false, message = "Pass ID not found." });
                 return;
             }
-            int visitorId = Convert.ToInt32(vObj);
+
+            var row = dt.Rows[0];
+            int visitorId = Convert.ToInt32(row["VisitorId"]);
+            string actualPassId = row["PassId"].ToString();
+            string currentStatus = row["Status"]?.ToString() ?? "";
+
+            // Enforce exit rule: only visitors currently inside can exit
+            if (!currentStatus.Equals("Inside", StringComparison.OrdinalIgnoreCase) && !currentStatus.Equals("Checked In", StringComparison.OrdinalIgnoreCase))
+            {
+                SendJson(context, new { success = false, message = "Exit denied: Visitor is not currently inside (status: '" + currentStatus + "')." });
+                return;
+            }
+
+            // Validate Gate ID
+            object gateExists = DbHelper.ExecuteScalar("SELECT GateId FROM tbl_Gates WHERE GateId = @gid LIMIT 1", new MySqlParameter("@gid", gateId));
+            if (gateExists == null)
+            {
+                object firstGate = DbHelper.ExecuteScalar("SELECT GateId FROM tbl_Gates ORDER BY GateId ASC LIMIT 1");
+                gateId = firstGate != null ? Convert.ToInt32(firstGate) : 1;
+            }
 
             // Update visitor
             DbHelper.ExecuteNonQuery("UPDATE tbl_Visitors SET Status = 'Completed', ExitTime = NOW() WHERE VisitorId = @vid", new MySqlParameter("@vid", visitorId));
@@ -770,7 +934,7 @@ namespace main.site
             // Log
             string ins = "INSERT INTO tbl_VisitorLogs (PassId, VisitorId, GateId, ScanType, VerifyingOfficer, Remarks) VALUES (@pid, @vid, @gid, 'Check-Out', @off, @rem)";
             DbHelper.ExecuteNonQuery(ins,
-                new MySqlParameter("@pid", passId),
+                new MySqlParameter("@pid", actualPassId),
                 new MySqlParameter("@vid", visitorId),
                 new MySqlParameter("@gid", gateId),
                 new MySqlParameter("@off", officer),
@@ -929,9 +1093,19 @@ namespace main.site
                     return;
                 }
 
-                if (password == dbPass)
+                if (DbHelper.VerifyPassword(password, dbPass))
                 {
-                    DbHelper.ExecuteNonQuery("UPDATE tbl_Users SET LastLoginAt = NOW() WHERE UserId = @uid", new MySqlParameter("@uid", row["UserId"]));
+                    string hashed = DbHelper.HashPassword(password);
+                    if (dbPass != hashed)
+                    {
+                        DbHelper.ExecuteNonQuery("UPDATE tbl_Users SET PasswordHash = @h, LastLoginAt = NOW() WHERE UserId = @uid",
+                            new MySqlParameter("@h", hashed),
+                            new MySqlParameter("@uid", row["UserId"]));
+                    }
+                    else
+                    {
+                        DbHelper.ExecuteNonQuery("UPDATE tbl_Users SET LastLoginAt = NOW() WHERE UserId = @uid", new MySqlParameter("@uid", row["UserId"]));
+                    }
                     string role = row["RoleName"].ToString().ToLower();
                     
                     context.Session["UserId"] = row["UserId"];
@@ -963,6 +1137,12 @@ namespace main.site
             string username = (body?["username"]?.ToString() ?? "").Trim().ToLower();
             string password = body?["password"]?.ToString() ?? "";
             int roleId = body?["roleId"] != null ? Convert.ToInt32(body["roleId"]) : 2;
+            // Prevent anonymous Admin self-registration via public API
+            string activeSessionRole = (context.Session?["Role"]?.ToString() ?? "").ToLower();
+            if (roleId == 1 && activeSessionRole != "admin")
+            {
+                roleId = 2; // Default to Receptionist
+            }
 
             if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             {
@@ -989,9 +1169,10 @@ namespace main.site
                 VALUES (@uname, @pwd, @fullName, @email, @rid, 'Active', NOW(), NOW());
                 SELECT LAST_INSERT_ID();";
 
+            string hashedPwd = DbHelper.HashPassword(password);
             object newId = DbHelper.ExecuteScalar(insert,
                 new MySqlParameter("@uname", username),
-                new MySqlParameter("@pwd", password),
+                new MySqlParameter("@pwd", hashedPwd),
                 new MySqlParameter("@fullName", fullName),
                 new MySqlParameter("@email", email),
                 new MySqlParameter("@rid", roleId)

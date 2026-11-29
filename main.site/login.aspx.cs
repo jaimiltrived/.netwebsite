@@ -52,9 +52,20 @@ namespace main.site
                             return;
                         }
 
-                        if (pass == dbPass)
+                        if (DbHelper.VerifyPassword(pass, dbPass))
                         {
-                            DbHelper.ExecuteNonQuery("UPDATE tbl_Users SET LastLoginAt = NOW() WHERE UserId = @uid", new MySqlParameter("@uid", row["UserId"]));
+                            // Auto-upgrade legacy plaintext password to SHA-256 hash
+                            string hashed = DbHelper.HashPassword(pass);
+                            if (dbPass != hashed)
+                            {
+                                DbHelper.ExecuteNonQuery("UPDATE tbl_Users SET PasswordHash = @h, LastLoginAt = NOW() WHERE UserId = @uid",
+                                    new MySqlParameter("@h", hashed),
+                                    new MySqlParameter("@uid", row["UserId"]));
+                            }
+                            else
+                            {
+                                DbHelper.ExecuteNonQuery("UPDATE tbl_Users SET LastLoginAt = NOW() WHERE UserId = @uid", new MySqlParameter("@uid", row["UserId"]));
+                            }
 
                             string roleLower = roleName.ToLower();
                             Session["UserId"] = row["UserId"];
