@@ -1,11 +1,44 @@
 /* svpms/assets/js/security.js */
 
 document.addEventListener('DOMContentLoaded', () => {
+    populateGateSelector();
     initScanner();
     initEntryVerification();
     initExitVerification();
     initIncidentReporting();
 });
+
+window.addEventListener('svpms:synced', () => {
+    populateGateSelector();
+});
+
+function populateGateSelector() {
+    const sel = document.getElementById('gate-select');
+    if (!sel) return;
+    const gates = JSON.parse(localStorage.getItem('svpms_gates') || '[]');
+    if (gates.length === 0) return;
+
+    const savedGateId = localStorage.getItem('svpms_active_gate_id');
+    sel.innerHTML = '';
+    gates.forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g.GateId || g.id || 1;
+        opt.textContent = g.GateName || g.name || 'Gate';
+        if (savedGateId && String(opt.value) === String(savedGateId)) opt.selected = true;
+        sel.appendChild(opt);
+    });
+    sel.onchange = () => localStorage.setItem('svpms_active_gate_id', sel.value);
+}
+
+function getSelectedGateInfo() {
+    const sel = document.getElementById('gate-select');
+    if (sel && sel.value) {
+        const id = parseInt(sel.value, 10) || 1;
+        const name = sel.options[sel.selectedIndex]?.textContent || 'Main Gate A';
+        return { id, name };
+    }
+    return { id: parseInt(localStorage.getItem('svpms_active_gate_id') || '1', 10) || 1, name: 'Main Gate A' };
+}
 
 // Simulator Scanner Logic
 function initScanner() {
@@ -243,8 +276,9 @@ async function initEntryVerification() {
 
 async function allowVisitorEntry(visitorId) {
     const officer = localStorage.getItem('svpms_name') || 'Officer Vikram Singh';
+    const gate = getSelectedGateInfo();
     if (window.SVPMS && window.SVPMS.apiPost) {
-        const res = await window.SVPMS.apiPost('gate_checkin', { passId: visitorId, officer: officer, gateId: 1, remarks: 'Check-in entry allowed by security officer' });
+        const res = await window.SVPMS.apiPost('gate_checkin', { passId: visitorId, officer: officer, gateId: gate.id, remarks: `Check-in entry allowed at ${gate.name}` });
         if (res && !res.success) {
             Swal.fire({
                 title: res.isBlacklisted ? '🚨 BLACKLIST ALERT!' : 'Entry Denied',
@@ -292,25 +326,35 @@ async function allowVisitorEntry(visitorId) {
 
 function rejectVisitorEntry(visitorId) {
     Swal.fire({
-        title: 'Report Incident or Bar Entry?',
-        text: "Are you sure you want to deny entry to this visitor?",
+        title: 'Deny Gate Entry?',
+        text: 'Enter the reason for denying entry at the security gate:',
+        input: 'text',
+        inputPlaceholder: 'e.g. Identity mismatch, invalid credentials...',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#EF4444',
         cancelButtonColor: '#E2E8F0',
-        confirmButtonText: 'Deny Entry',
+        confirmButtonText: 'Confirm Deny Entry',
         customClass: {
             cancelButton: 'text-dark'
+        },
+        inputValidator: (value) => {
+            if (!value) return 'Please provide a reason for denying entry.';
         }
-    }).then((result) => {
+    }).then(async (result) => {
         if (result.isConfirmed) {
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                await window.SVPMS.apiPost('update_visitor_status', { id: visitorId, status: 'Rejected', reason: result.value });
+            }
             let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
             const idx = visitors.findIndex(v => v.id === visitorId);
             if (idx !== -1) {
                 visitors[idx].status = 'Rejected';
                 localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
             }
-            window.location.href = 'dashboard.aspx';
+            Swal.fire('Entry Denied', 'Denial has been recorded in the database.', 'info').then(() => {
+                window.location.href = 'dashboard.aspx';
+            });
         }
     });
 }
@@ -408,8 +452,9 @@ async function initExitVerification() {
 
 async function confirmVisitorExit(visitorId) {
     const officer = localStorage.getItem('svpms_name') || 'Officer Vikram Singh';
+    const gate = getSelectedGateInfo();
     if (window.SVPMS && window.SVPMS.apiPost) {
-        const res = await window.SVPMS.apiPost('gate_checkout', { passId: visitorId, officer: officer, gateId: 1, remarks: 'Check-out exit logged' });
+        const res = await window.SVPMS.apiPost('gate_checkout', { passId: visitorId, officer: officer, gateId: gate.id, remarks: `Check-out exit logged at ${gate.name}` });
         if (res && !res.success) {
             Swal.fire({
                 title: 'Exit Denied',

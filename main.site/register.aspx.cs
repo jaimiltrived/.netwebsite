@@ -49,6 +49,24 @@ namespace main.site
                 string password = txtPassword.Text;
                 int roleId = Convert.ToInt32(ddlRole.SelectedValue);
 
+                // BUG-5 fix: Require Admin session or valid StaffInviteCode; block public Admin creation
+                string activeRole = (Session["Role"]?.ToString() ?? "").ToLower();
+                string expectedInvite = System.Configuration.ConfigurationManager.AppSettings["StaffInviteCode"] ?? "SVPMS-2026";
+                string enteredInvite = txtInviteCode.Text.Trim();
+
+                if (activeRole != "admin" && !string.Equals(enteredInvite, expectedInvite, StringComparison.Ordinal))
+                {
+                    lblError.Text = "Invalid staff invite code. Contact your organization administrator.";
+                    lblError.Visible = true;
+                    return;
+                }
+                if (roleId == 1 && activeRole != "admin")
+                {
+                    lblError.Text = "Administrator accounts can only be created by an existing Admin.";
+                    lblError.Visible = true;
+                    return;
+                }
+
                 try
                 {
                     // 1. Check if email already registered

@@ -17,7 +17,7 @@ function initPublicVisitorRegistration() {
     const publicRegForm = document.getElementById('public-register-form');
     if (!publicRegForm) return;
 
-    publicRegForm.addEventListener('submit', (e) => {
+    publicRegForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (window.SVPMSForms && !window.SVPMSForms.validateForm(publicRegForm)) {
             return;
@@ -54,27 +54,31 @@ function initPublicVisitorRegistration() {
             exitTime: ''
         };
 
-        // Save to localStorage
+        if (window.SVPMS && window.SVPMS.apiPost) {
+            const res = await window.SVPMS.apiPost('register_visitor', newVisitor);
+            if (res && res.success && res.passId) {
+                newVisitor.id = res.passId;
+                if (res.qrToken) newVisitor.qrToken = res.qrToken;
+                if (res.status) newVisitor.status = res.status;
+            } else if (res && !res.success) {
+                Swal.fire('Registration Failed', res.message || 'Could not submit visit request.', 'error');
+                return;
+            }
+        }
+
+        // Save reconciled record to localStorage
         let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
         visitors.unshift(newVisitor);
         localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
 
-        if (window.SVPMS && window.SVPMS.apiPost) {
-            window.SVPMS.apiPost('register_visitor', newVisitor).then(res => {
-                if (res && res.passId) {
-                    newVisitor.id = res.passId;
-                }
-            });
-        }
-
         Swal.fire({
             title: 'Registration Successful!',
-            text: `Your visit reference number is ${newVisitor.id}. Initial status: Pending Review.`,
+            text: `Your visit reference number is ${newVisitor.id}. Initial status: ${newVisitor.status}.`,
             icon: 'success',
             confirmButtonColor: '#2563EB',
             confirmButtonText: 'Track Status'
         }).then(() => {
-            window.location.href = `status.aspx?visitorId=${newVisitor.id}`;
+            window.location.href = `status.aspx?visitorId=${encodeURIComponent(newVisitor.id)}`;
         });
     });
 }
@@ -188,7 +192,7 @@ async function loadVisitorStatusTimeline() {
                         <div id="timeline-qr-canvas"></div>
                     </div>
                     <h5 class="text-bold text-primary mb-1">${visitor.id}</h5>
-                    <span class="status-chip ${status.toLowerCase()} mx-auto d-inline-block mb-3">${status}</span>
+                    <span class="status-chip ${statusNorm.replace(/\s+/g, '-')} mx-auto d-inline-block mb-3">${status}</span>
                     <div class="d-flex gap-2">
                         <button onclick="window.print()" class="btn btn-premium btn-premium-primary btn-sm flex-grow-1"><i class="bi bi-printer"></i> Print Badge</button>
                         <button onclick="Swal.fire('Success', 'PDF version cached.', 'success')" class="btn btn-premium btn-premium-outline btn-sm flex-grow-1"><i class="bi bi-file-pdf"></i> Save PDF</button>
@@ -208,7 +212,7 @@ async function loadVisitorStatusTimeline() {
                 <div class="flex-grow-1">
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <h4 class="text-bold text-color-primary mb-0">${visitor.name}</h4>
-                        <span class="status-chip ${status.toLowerCase()}">${status}</span>
+                        <span class="status-chip ${statusNorm.replace(/\s+/g, '-')}">${status}</span>
                     </div>
                     <p class="text-color-secondary mb-0 fs-7">Company: <strong>${visitor.company}</strong> | ID: <strong>${visitor.id}</strong></p>
                 </div>
@@ -291,12 +295,13 @@ async function loadVisitorStatusTimeline() {
 
     timelineContainer.innerHTML = timelineHtml;
 
-    // Render offline QR Code if approved or inside
+    // Render offline QR Code if approved, pass generated, or inside (BUG-8 & BUG-11 fix)
     const canvasEl = document.getElementById('timeline-qr-canvas');
-    if (canvasEl && (status === 'Approved' || status === 'Inside')) {
+    if (canvasEl && canShowQr) {
+        const qrPayload = visitor.qrToken || visitor.id;
         if (typeof QRCode !== 'undefined') {
             new QRCode(canvasEl, {
-                text: visitor.id,
+                text: qrPayload,
                 width: 120,
                 height: 120,
                 colorDark: "#0F172A",
@@ -304,7 +309,7 @@ async function loadVisitorStatusTimeline() {
                 correctLevel: QRCode.CorrectLevel.M
             });
         } else {
-            canvasEl.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(visitor.id)}" style="width:120px;height:120px;">`;
+            canvasEl.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(qrPayload)}" style="width:120px;height:120px;">`;
         }
     }
 }

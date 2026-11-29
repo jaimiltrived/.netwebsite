@@ -216,7 +216,6 @@ namespace main.site
             {
                 case "login":
                 case "logout":
-                case "register_user":
                 case "get_options":
                 case "get_employees":
                 case "get_departments":
@@ -235,9 +234,10 @@ namespace main.site
                 return false;
             }
 
-            // Admin-only infrastructure management actions
+            // Admin-only infrastructure & user management actions
             switch (action)
             {
+                case "register_user":
                 case "save_employee":
                 case "delete_employee":
                 case "save_department":
@@ -611,7 +611,51 @@ namespace main.site
             DataTable dt = DbHelper.ExecuteQuery(sql, new MySqlParameter("@id", id));
             if (dt.Rows.Count > 0)
             {
-                SendJson(context, new { success = true, visitor = dt.Rows[0] });
+                var row = dt.Rows[0];
+                bool isStaff = context.Session?["Role"] != null;
+                if (isStaff)
+                {
+                    SendJson(context, new { success = true, visitor = row });
+                    return;
+                }
+
+                // Public lookup: redact sensitive PII (IdProofUrl, full email/phone) and gate QrToken
+                string actualPassId = row["id"].ToString();
+                string rawEmail = row["email"]?.ToString() ?? "";
+                string rawPhone = row["phone"]?.ToString() ?? "";
+                bool emailVerified = row["emailVerified"] != DBNull.Value && Convert.ToInt32(row["emailVerified"]) == 1;
+                string suppliedEmail = context.Request.QueryString["email"] ?? "";
+                bool ownsPass = context.Session?["MyPass_" + actualPassId] != null || (!string.IsNullOrEmpty(suppliedEmail) && string.Equals(suppliedEmail.Trim(), rawEmail, StringComparison.OrdinalIgnoreCase));
+
+                string maskedEmail = rawEmail;
+                int at = rawEmail.IndexOf('@');
+                if (at > 2) maskedEmail = rawEmail.Substring(0, 2) + new string('*', at - 2) + rawEmail.Substring(at);
+
+                string maskedPhone = rawPhone.Length > 4 ? new string('*', rawPhone.Length - 4) + rawPhone.Substring(rawPhone.Length - 4) : rawPhone;
+
+                SendJson(context, new
+                {
+                    success = true,
+                    visitor = new
+                    {
+                        id = actualPassId,
+                        name = row["name"],
+                        email = maskedEmail,
+                        phone = maskedPhone,
+                        company = row["company"],
+                        purpose = row["purpose"],
+                        host = row["host"],
+                        department = row["department"],
+                        date = row["date"],
+                        time = row["time"],
+                        status = row["status"],
+                        photo = row["photo"],
+                        emailVerified = emailVerified ? 1 : 0,
+                        qrToken = (emailVerified && ownsPass) ? row["qrToken"] : null,
+                        entryTime = row["entryTime"],
+                        exitTime = row["exitTime"]
+                    }
+                });
             }
             else
             {
@@ -630,7 +674,11 @@ namespace main.site
             string deptName = body?["department"]?.ToString() ?? "";
             string dateStr = body?["date"]?.ToString() ?? DateTime.Now.ToString("yyyy-MM-dd");
             string timeStr = body?["time"]?.ToString() ?? DateTime.Now.ToString("hh:mm tt");
-            string status = body?["status"]?.ToString() ?? "Pending";
+            string requestedStatus = body?["status"]?.ToString() ?? "Pending Review";
+            string staffRole = (context.Session?["Role"]?.ToString() ?? "").ToLower();
+            bool isStaffCreator = staffRole == "admin" || staffRole.Contains("reception");
+            // BUG-2 fix: Public registration must always start at 'Pending Review'
+            string status = isStaffCreator ? requestedStatus : "Pending Review";
             string photo = body?["photo"]?.ToString();
             string idProof = body?["idProof"]?.ToString();
 
@@ -650,12 +698,17 @@ namespace main.site
                 if (dObj != null) deptId = Convert.ToInt32(dObj);
             }
 
-            // Validate Visit Date is not in the past
-            if (DateTime.TryParse(dateStr, out DateTime parsedDate) && parsedDate.Date < DateTime.Today)
+            // BUG-13 fix: Parse and normalize date server-side before duplicate check & insert
+            if (!DateTime.TryParse(dateStr, out DateTime parsedDate))
+            {
+                parsedDate = DateTime.Today;
+            }
+            if (parsedDate.Date < DateTime.Today)
             {
                 SendJson(context, new { success = false, message = "Visit date cannot be in the past." });
                 return;
             }
+            string normalizedDate = parsedDate.ToString("yyyy-MM-dd");
 
             // Duplicate active request check
             if (!string.IsNullOrWhiteSpace(email))
@@ -663,7 +716,7 @@ namespace main.site
                 object dupCount = DbHelper.ExecuteScalar(
                     "SELECT COUNT(*) FROM tbl_Visitors WHERE LOWER(Email) = LOWER(@em) AND VisitDate = @vd AND Status IN ('Pending', 'Pending Review', 'Under Verification', 'Approved', 'Pass Generated', 'Inside')",
                     new MySqlParameter("@em", email.Trim()),
-                    new MySqlParameter("@vd", dateStr));
+                    new MySqlParameter("@vd", normalizedDate));
                 if (Convert.ToInt32(dupCount) > 0)
                 {
                     SendJson(context, new { success = false, message = "An active visit request already exists for this email on the selected date." });
@@ -705,14 +758,19 @@ namespace main.site
                 new MySqlParameter("@purpose", purpose),
                 new MySqlParameter("@hostId", (object)hostId ?? DBNull.Value),
                 new MySqlParameter("@deptId", (object)deptId ?? DBNull.Value),
-                new MySqlParameter("@vDate", dateStr),
+                new MySqlParameter("@vDate", normalizedDate),
                 new MySqlParameter("@vTime", timeStr),
                 new MySqlParameter("@status", status),
                 new MySqlParameter("@photo", (object)photo ?? DBNull.Value),
                 new MySqlParameter("@idProof", (object)idProof ?? DBNull.Value),
                 new MySqlParameter("@token", qrToken));
 
-            SendJson(context, new { success = true, passId = passId, status = status, message = "Visitor pass registered successfully" });
+            if (context.Session != null)
+            {
+                context.Session["MyPass_" + passId] = true;
+            }
+
+            SendJson(context, new { success = true, passId = passId, qrToken = qrToken, status = status, message = "Visitor pass registered successfully" });
         }
 
         private void HandleUpdateVisitorStatus(HttpContext context, JObject body)
@@ -1186,6 +1244,7 @@ namespace main.site
         private void HandleSendEmailOtp(HttpContext context, JObject body)
         {
             string passId = body?["passId"]?.ToString() ?? body?["id"]?.ToString() ?? "";
+            string callerEmail = (body?["email"]?.ToString() ?? "").Trim();
             if (string.IsNullOrWhiteSpace(passId))
             {
                 SendJson(context, new { success = false, message = "Pass ID is required." });
@@ -1207,6 +1266,17 @@ namespace main.site
             string fullName = row["FullName"].ToString();
             string email = row["Email"].ToString();
             string actualPassId = row["PassId"].ToString();
+
+            bool isStaff = context.Session?["Role"] != null;
+            bool ownsPass = context.Session?["MyPass_" + actualPassId] != null
+                || (!string.IsNullOrEmpty(callerEmail) && string.Equals(callerEmail, email, StringComparison.OrdinalIgnoreCase));
+
+            if (!isStaff && !ownsPass)
+            {
+                context.Response.StatusCode = 403;
+                SendJson(context, new { success = false, message = "Please provide your registered email address to request an OTP." });
+                return;
+            }
 
             if (string.IsNullOrWhiteSpace(email))
             {
@@ -1242,16 +1312,21 @@ namespace main.site
                 masked = email.Substring(0, 2) + new string('*', atIdx - 2) + email.Substring(atIdx);
             }
 
+            // BUG-1 fix: Never leak OTP in unauthenticated JSON responses
+            string devHintOtp = (isStaff && context.Request.IsLocal && !sent) ? otp : null;
+
             SendJson(context, new
             {
                 success = true,
                 passId = actualPassId,
                 email = masked,
                 smtpSent = sent,
-                demoOtp = sent ? null : otp,
+                demoOtp = devHintOtp,
                 message = sent
                     ? $"Verification OTP sent to {masked}."
-                    : $"Verification OTP generated for {masked}. (SMTP not configured; use code {otp})"
+                    : (isStaff && context.Request.IsLocal
+                        ? $"Verification OTP generated for {masked}. (Local staff dev code: {otp})"
+                        : $"Verification OTP generated for {masked}. Check your inbox or App_Data/SentEmails.")
             });
         }
 
@@ -1259,6 +1334,7 @@ namespace main.site
         {
             string passId = body?["passId"]?.ToString() ?? body?["id"]?.ToString() ?? "";
             string otp = (body?["otp"]?.ToString() ?? "").Trim();
+            string callerEmail = (body?["email"]?.ToString() ?? "").Trim();
 
             if (string.IsNullOrWhiteSpace(passId) || string.IsNullOrWhiteSpace(otp))
             {
@@ -1267,7 +1343,7 @@ namespace main.site
             }
 
             DataTable dt = DbHelper.ExecuteQuery(
-                "SELECT VisitorId, PassId, Status, VerificationOtp, OtpExpiresAt FROM tbl_Visitors WHERE PassId = @pid OR CAST(VisitorId AS CHAR) = @pid LIMIT 1",
+                "SELECT VisitorId, PassId, Email, Status, QrToken, VerificationOtp, OtpExpiresAt FROM tbl_Visitors WHERE PassId = @pid OR CAST(VisitorId AS CHAR) = @pid LIMIT 1",
                 new MySqlParameter("@pid", passId.Trim()));
 
             if (dt.Rows.Count == 0)
@@ -1278,8 +1354,22 @@ namespace main.site
 
             var row = dt.Rows[0];
             int vid = Convert.ToInt32(row["VisitorId"]);
+            string actualPassId = row["PassId"].ToString();
+            string email = row["Email"]?.ToString() ?? "";
             string dbOtp = row["VerificationOtp"]?.ToString() ?? "";
             string status = row["Status"]?.ToString() ?? "";
+            string qrToken = row["QrToken"]?.ToString() ?? actualPassId;
+
+            bool isStaff = context.Session?["Role"] != null;
+            bool ownsPass = context.Session?["MyPass_" + actualPassId] != null
+                || (!string.IsNullOrEmpty(callerEmail) && string.Equals(callerEmail, email, StringComparison.OrdinalIgnoreCase));
+
+            if (!isStaff && !ownsPass)
+            {
+                context.Response.StatusCode = 403;
+                SendJson(context, new { success = false, message = "Unauthorized: Please confirm your registered email address." });
+                return;
+            }
 
             if (string.IsNullOrEmpty(dbOtp) || dbOtp != otp)
             {
@@ -1300,11 +1390,17 @@ namespace main.site
                 new MySqlParameter("@st", newStatus),
                 new MySqlParameter("@vid", vid));
 
+            if (context.Session != null)
+            {
+                context.Session["MyPass_" + actualPassId] = true;
+            }
+
             SendJson(context, new
             {
                 success = true,
                 verified = true,
                 status = newStatus,
+                qrToken = qrToken,
                 message = "Email verified! Digital QR pass is now unlocked."
             });
         }

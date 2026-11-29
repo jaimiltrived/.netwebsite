@@ -43,6 +43,12 @@
                                             <small class="text-color-muted d-block">Calculated Stay Duration</small>
                                             <span class="text-bold text-color-secondary" id="exit-visitor-duration">1h 33m</span>
                                         </div>
+                                        <div class="col-12 mt-3">
+                                            <label class="form-label-premium fs-8 text-color-muted mb-1" for="gate-select">Exit Checkpoint Gate</label>
+                                            <select id="gate-select" class="form-select form-control-premium form-select-sm">
+                                                <option value="1">Main Gate A</option>
+                                            </select>
+                                        </div>
                                     </div>
                                 </div>
                             </div>

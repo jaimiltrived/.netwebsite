@@ -20,6 +20,8 @@ namespace main.site
         protected global::System.Web.UI.WebControls.TextBox txtConfirmPassword;
         protected global::System.Web.UI.WebControls.RequiredFieldValidator rfvConfirmPassword;
         protected global::System.Web.UI.WebControls.CompareValidator cvPassword;
+        protected global::System.Web.UI.WebControls.TextBox txtInviteCode;
+        protected global::System.Web.UI.WebControls.RequiredFieldValidator rfvInviteCode;
         protected global::System.Web.UI.WebControls.Button btnRegister;
     }
 }

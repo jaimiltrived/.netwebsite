@@ -33,6 +33,9 @@
                                         <span class="text-muted" id="gate-email-label">Verification required for your email</span>
                                     </div>
                                 </div>
+                                <div class="mb-2">
+                                    <input type="email" class="form-control form-control-sm" id="visitor-email-confirm" placeholder="Confirm your registered email">
+                                </div>
                                 <div class="d-grid gap-2 mb-2">
                                     <button type="button" class="btn btn-sm btn-primary" id="btn-visitor-send-otp" onclick="sendVisitorOtp()">
                                         <i class="bi bi-send"></i> Send 6-Digit Verification Code
@@ -148,7 +151,7 @@
             statusEl.textContent = v.status;
 
             if (Number(v.emailVerified ?? 0) === 1) {
-                renderVisitorPassQr(v.id);
+                renderVisitorPassQr(v.qrToken || v.id);
             } else {
                 const gate = document.getElementById('visitor-email-gate');
                 const wrapper = document.getElementById('pass-qr-wrapper');
@@ -185,13 +188,14 @@
 
         async function sendVisitorOtp() {
             const btn = document.getElementById('btn-visitor-send-otp');
+            const confirmEmail = (document.getElementById('visitor-email-confirm')?.value || '').trim();
             if (btn) btn.disabled = true;
             try {
-                const res = await window.SVPMS.apiPost('send_email_otp', { passId: currentVisitorPassId });
+                const res = await window.SVPMS.apiPost('send_email_otp', { passId: currentVisitorPassId, email: confirmEmail });
                 if (res && res.success) {
                     Swal.fire({
                         title: 'OTP Sent!',
-                        html: `<p class="mb-1">${res.message}</p>` + (res.demoOtp ? `<div class="alert alert-info py-2 mt-2 mb-0"><strong>Local Test OTP:</strong> <span class="fs-5 fw-bold">${res.demoOtp}</span></div>` : ''),
+                        html: `<p class="mb-1">${res.message}</p>`,
                         icon: 'success',
                         confirmButtonColor: '#2563EB'
                     });
@@ -205,13 +209,14 @@
 
         async function verifyVisitorOtp() {
             const otp = (document.getElementById('visitor-otp-input')?.value || '').trim();
+            const confirmEmail = (document.getElementById('visitor-email-confirm')?.value || '').trim();
             if (!otp) {
                 Swal.fire('Required', 'Please enter your 6-digit verification code.', 'warning');
                 return;
             }
-            const res = await window.SVPMS.apiPost('verify_email_otp', { passId: currentVisitorPassId, otp: otp });
+            const res = await window.SVPMS.apiPost('verify_email_otp', { passId: currentVisitorPassId, otp: otp, email: confirmEmail });
             if (res && res.success && res.verified) {
-                renderVisitorPassQr(currentVisitorPassId);
+                renderVisitorPassQr(res.qrToken || currentVisitorPassId);
                 Swal.fire('Verified!', 'Your email is verified and your Digital QR Pass is unlocked.', 'success');
             } else {
                 Swal.fire('Invalid Code', (res && res.message) || 'Verification failed.', 'error');

@@ -183,11 +183,18 @@
                     </div>
 
                     <!-- Confirm Password Field -->
-                    <div class="mb-4 text-start">
+                    <div class="mb-3 text-start">
                         <label class="form-label-premium" for="<%= txtConfirmPassword.ClientID %>">Confirm Password <span class="text-danger">*</span></label>
                         <asp:TextBox ID="txtConfirmPassword" runat="server" CssClass="form-control form-control-premium" TextMode="Password" placeholder="Re-enter your password" ValidationGroup="RegisterGroup" />
                         <asp:RequiredFieldValidator ID="rfvConfirmPassword" runat="server" ControlToValidate="txtConfirmPassword" ErrorMessage="Please confirm your password." CssClass="validator-error" Display="Dynamic" SetFocusOnError="True" ValidationGroup="RegisterGroup" />
                         <asp:CompareValidator ID="cvPassword" runat="server" ControlToValidate="txtConfirmPassword" ControlToCompare="txtPassword" ErrorMessage="Passwords do not match." CssClass="validator-error" Display="Dynamic" SetFocusOnError="True" ValidationGroup="RegisterGroup" />
+                    </div>
+
+                    <!-- Organization Staff Invite Code -->
+                    <div class="mb-4 text-start">
+                        <label class="form-label-premium" for="<%= txtInviteCode.ClientID %>">Staff Invite Code <span class="text-danger">*</span></label>
+                        <asp:TextBox ID="txtInviteCode" runat="server" CssClass="form-control form-control-premium" placeholder="Enter organization invite code (e.g. SVPMS-2026)" ValidationGroup="RegisterGroup" />
+                        <asp:RequiredFieldValidator ID="rfvInviteCode" runat="server" ControlToValidate="txtInviteCode" ErrorMessage="Organization invite code is required for staff onboarding." CssClass="validator-error" Display="Dynamic" SetFocusOnError="True" ValidationGroup="RegisterGroup" />
                     </div>
 
                     <!-- Submit Button -->

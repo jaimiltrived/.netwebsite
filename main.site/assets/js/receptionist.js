@@ -10,7 +10,7 @@ function initReceptionistActions() {
     // 1. Wizard visitor registration form submit
     const wizardForm = document.getElementById('receptionist-wizard-form');
     if (wizardForm) {
-        wizardForm.addEventListener('submit', (e) => {
+        wizardForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             
             if (window.SVPMSForms && !window.SVPMSForms.validateForm(wizardForm, false)) {
@@ -49,16 +49,17 @@ function initReceptionistActions() {
                 exitTime: ''
             };
 
-            saveVisitorToLocalStorage(newVisitor);
+            const saved = await saveVisitorToLocalStorage(newVisitor);
+            if (!saved) return;
 
             Swal.fire({
                 title: 'Visitor Registered!',
-                text: `${name} has been pre-registered. QR Pass is ready.`,
+                text: `${name} has been pre-registered (${newVisitor.id}). QR Pass is ready.`,
                 icon: 'success',
                 confirmButtonColor: '#2563EB',
                 confirmButtonText: 'Generate QR Pass'
             }).then(() => {
-                window.location.href = `generate-qr.aspx?visitorId=${newVisitor.id}`;
+                window.location.href = `generate-qr.aspx?visitorId=${encodeURIComponent(newVisitor.id)}`;
             });
         });
     }
@@ -66,7 +67,7 @@ function initReceptionistActions() {
     // 2. Walk-in visitor form submit
     const walkinForm = document.getElementById('receptionist-walkin-form');
     if (walkinForm) {
-        walkinForm.addEventListener('submit', (e) => {
+        walkinForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             
             if (window.SVPMSForms && !window.SVPMSForms.validateForm(walkinForm, true)) {
@@ -100,16 +101,17 @@ function initReceptionistActions() {
                 exitTime: ''
             };
 
-            saveVisitorToLocalStorage(newVisitor);
+            const saved = await saveVisitorToLocalStorage(newVisitor);
+            if (!saved) return;
 
             Swal.fire({
                 title: 'Walk-In Registered!',
-                text: `${name} registered. Ready to generate pass.`,
+                text: `${name} registered (${newVisitor.id}). Ready to generate pass.`,
                 icon: 'success',
                 confirmButtonColor: '#2563EB',
                 confirmButtonText: 'View Pass'
             }).then(() => {
-                window.location.href = `generate-qr.aspx?visitorId=${newVisitor.id}`;
+                window.location.href = `generate-qr.aspx?visitorId=${encodeURIComponent(newVisitor.id)}`;
             });
         });
     }
@@ -169,14 +171,23 @@ function rejectVisitor(visitorId, refresh = true) {
     });
 }
 
-function saveVisitorToLocalStorage(visitor) {
-    let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
-    visitors.unshift(visitor); // Add to beginning of array
-    localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
-
+async function saveVisitorToLocalStorage(visitor) {
     if (window.SVPMS && window.SVPMS.apiPost) {
-        window.SVPMS.apiPost('register_visitor', visitor);
+        const res = await window.SVPMS.apiPost('register_visitor', visitor);
+        if (res && res.success && res.passId) {
+            visitor.id = res.passId;
+            if (res.qrToken) visitor.qrToken = res.qrToken;
+            if (res.status) visitor.status = res.status;
+        } else if (res && !res.success) {
+            Swal.fire('Registration Error', res.message || 'Could not save visitor to database.', 'error');
+            return false;
+        }
     }
+
+    let visitors = JSON.parse(localStorage.getItem('svpms_visitors') || '[]');
+    visitors.unshift(visitor);
+    localStorage.setItem('svpms_visitors', JSON.stringify(visitors));
+    return true;
 }
 
 // Pre-fill Badge page details
@@ -228,7 +239,7 @@ async function loadBadgeDetails() {
             badgeQr.innerHTML = '';
             if (typeof QRCode !== 'undefined') {
                 new QRCode(badgeQr, {
-                    text: visitor.id,
+                    text: visitor.qrToken || visitor.id,
                     width: 56,
                     height: 56,
                     colorDark: "#0F172A",

@@ -1,11 +1,5 @@
 /* svpms/assets/js/auth.js */
 
-const DEMO_USERS = {
-    'admin@svpms.demo': { password: 'admin123', role: 'admin', name: 'Rajesh Sharma' },
-    'reception@svpms.demo': { password: 'reception123', role: 'receptionist', name: 'Pooja Patel' },
-    'security@svpms.demo': { password: 'security123', role: 'security', name: 'Vikram Singh' }
-};
-
 // Check path depth to get correct relative URLs
 function getPathPrefix() {
     const path = window.location.pathname.toLowerCase().replace(/\\/g, '/');
@@ -41,26 +35,9 @@ async function login(email, password) {
             return true;
         }
     } catch (e) {
-        console.warn('API login check fallback', e);
+        console.warn('API login request failed:', e);
     }
 
-    const user = DEMO_USERS[email.toLowerCase().trim()];
-    if (user && user.password === password) {
-        localStorage.setItem('svpms_logged_in', 'true');
-        localStorage.setItem('svpms_role', user.role);
-        localStorage.setItem('svpms_email', email);
-        localStorage.setItem('svpms_name', user.name);
-        
-        // Redirect to respective dashboard .aspx
-        if (user.role === 'admin') {
-            window.location.href = prefix + 'admin/dashboard.aspx';
-        } else if (user.role === 'receptionist') {
-            window.location.href = prefix + 'receptionist/dashboard.aspx';
-        } else if (user.role === 'security') {
-            window.location.href = prefix + 'security/dashboard.aspx';
-        }
-        return true;
-    }
     return false;
 }
 

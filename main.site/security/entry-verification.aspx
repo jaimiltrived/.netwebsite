@@ -43,7 +43,13 @@
                                             <small class="text-color-muted d-block">Scheduled Slot</small>
                                             <span class="text-semibold text-color-primary" id="entry-visitor-schedule">Date / Time</span>
                                         </div>
-                                        <div class="col-12 mt-4">
+                                        <div class="col-12 mt-3">
+                                            <label class="form-label-premium fs-8 text-color-muted mb-1" for="gate-select">Checkpoint Gate</label>
+                                            <select id="gate-select" class="form-select form-control-premium form-select-sm">
+                                                <option value="1">Main Gate A</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-12 mt-3">
                                             <div class="p-3 border rounded-card bg-success bg-opacity-10 d-flex align-items-center gap-2">
                                                 <i class="bi bi-shield-check text-success fs-4"></i>
                                                 <div>

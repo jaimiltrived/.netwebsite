@@ -238,6 +238,7 @@
                             date: res.visitor.date || res.visitor.VisitDate,
                             time: res.visitor.time || res.visitor.VisitTime,
                             status: res.visitor.status || res.visitor.Status,
+                            qrToken: res.visitor.qrToken || res.visitor.QrToken,
                             emailVerified: Number(res.visitor.emailVerified ?? res.visitor.EmailVerified ?? 0) === 1
                         };
                     }
@@ -282,7 +283,9 @@
 
             // Check Email Verification state
             const isVerified = Number(v.emailVerified ?? 0) === 1;
-            updateEmailVerificationUi(isVerified, v.id);
+            const qrPayload = v.qrToken || v.id;
+            window.currentQrPayload = qrPayload;
+            updateEmailVerificationUi(isVerified, qrPayload);
         }
 
         function updateEmailVerificationUi(isVerified, passId) {
@@ -367,7 +370,7 @@
                     statusEl.className = 'status-chip ' + res.status.toLowerCase().replace(/\s+/g, '-');
                 }
 
-                updateEmailVerificationUi(true, currentPassId);
+                updateEmailVerificationUi(true, window.currentQrPayload || currentPassId);
                 Swal.fire('Verified!', res.message || 'Email verified and QR Pass generated.', 'success');
             } else {
                 Swal.fire('Verification Failed', (res && res.message) || 'Incorrect OTP.', 'error');

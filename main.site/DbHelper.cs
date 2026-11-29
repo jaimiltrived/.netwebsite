@@ -108,24 +108,47 @@ namespace main.site
         public static string HashPassword(string plain)
         {
             if (string.IsNullOrEmpty(plain)) return "";
-            using (var sha = SHA256.Create())
+            byte[] salt = new byte[16];
+            using (var rng = RandomNumberGenerator.Create())
             {
-                byte[] bytes = sha.ComputeHash(Encoding.UTF8.GetBytes("SVPMS_SALT_" + plain));
-                var sb = new StringBuilder(bytes.Length * 2);
-                foreach (byte b in bytes)
-                {
-                    sb.Append(b.ToString("x2"));
-                }
-                return sb.ToString();
+                rng.GetBytes(salt);
+            }
+            using (var pbkdf2 = new Rfc2898DeriveBytes(plain, salt, 100000, HashAlgorithmName.SHA256))
+            {
+                byte[] hash = pbkdf2.GetBytes(32);
+                return "pbkdf2$" + Convert.ToBase64String(salt) + "$" + Convert.ToBase64String(hash);
             }
         }
 
         public static bool VerifyPassword(string plain, string stored)
         {
             if (string.IsNullOrEmpty(plain) || string.IsNullOrEmpty(stored)) return false;
-            // Support both hashed passwords and legacy plaintext seed passwords
-            return string.Equals(stored, HashPassword(plain), StringComparison.OrdinalIgnoreCase)
-                || string.Equals(stored, plain, StringComparison.Ordinal);
+            if (!stored.StartsWith("pbkdf2$", StringComparison.Ordinal)) return false;
+
+            string[] parts = stored.Split('$');
+            if (parts.Length != 3) return false;
+
+            try
+            {
+                byte[] salt = Convert.FromBase64String(parts[1]);
+                byte[] expectedHash = Convert.FromBase64String(parts[2]);
+
+                using (var pbkdf2 = new Rfc2898DeriveBytes(plain, salt, 100000, HashAlgorithmName.SHA256))
+                {
+                    byte[] actualHash = pbkdf2.GetBytes(32);
+                    if (actualHash.Length != expectedHash.Length) return false;
+                    int diff = 0;
+                    for (int i = 0; i < actualHash.Length; i++)
+                    {
+                        diff |= actualHash[i] ^ expectedHash[i];
+                    }
+                    return diff == 0;
+                }
+            }
+            catch
+            {
+                return false;
+            }
         }
     }
 }
