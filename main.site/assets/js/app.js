@@ -18,6 +18,15 @@
         if (qs) url += (url.includes('?') ? '&' : '?') + qs;
         try {
             const res = await fetch(url, { credentials: 'same-origin' });
+            if (res.status === 403) {
+                const p = window.location.pathname.toLowerCase();
+                if (p.includes('/admin/') || p.includes('/receptionist/') || p.includes('/security/')) {
+                    localStorage.removeItem('svpms_logged_in');
+                    localStorage.removeItem('svpms_role');
+                    window.location.href = '../login.aspx';
+                }
+                return null;
+            }
             if (!res.ok) throw new Error('HTTP ' + res.status);
             return await res.json();
         } catch (err) {

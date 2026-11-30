@@ -59,6 +59,10 @@ namespace main.site
             {
                 switch (action.ToLower())
                 {
+                    case "health":
+                        HandleHealth(context);
+                        break;
+
                     case "get_kpis":
                         HandleGetKpis(context);
                         break;
@@ -218,6 +222,7 @@ namespace main.site
             // Public / Visitor self-service actions
             switch (action)
             {
+                case "health":
                 case "login":
                 case "logout":
                 case "get_options":
@@ -257,7 +262,24 @@ namespace main.site
             return role == "admin" || role.Contains("reception") || role.Contains("security") || role == "host";
         }
 
-        #region KPI Handlers
+        #region KPI & Health Handlers
+        private void HandleHealth(HttpContext context)
+        {
+            object dbName = DbHelper.ExecuteScalar("SELECT DATABASE()");
+            object visitorCount = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors");
+            object userCount = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Users");
+            SendJson(context, new
+            {
+                success = true,
+                mysqlConnected = true,
+                database = dbName?.ToString() ?? "dotnet",
+                visitorCount = Convert.ToInt32(visitorCount ?? 0),
+                userCount = Convert.ToInt32(userCount ?? 0),
+                sessionActive = context.Session?["Role"] != null,
+                sessionRole = context.Session?["Role"]?.ToString() ?? "none"
+            });
+        }
+
         private void HandleGetKpis(HttpContext context)
         {
             string totalVisitors = DbHelper.ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors")?.ToString() ?? "0";
