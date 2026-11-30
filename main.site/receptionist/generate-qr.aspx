@@ -293,30 +293,24 @@
             const controls = document.getElementById('otp-verification-controls');
             const lockOverlay = document.getElementById('qr-locked-overlay');
 
-            if (isVerified) {
-                if (badge) {
+            // Automatic QR generation for staff / portal users
+            if (badge) {
+                if (isVerified) {
                     badge.className = 'badge bg-success';
                     badge.innerHTML = '<i class="bi bi-patch-check-fill me-1"></i> Email Verified';
+                } else {
+                    badge.className = 'badge bg-info text-dark';
+                    badge.innerHTML = '<i class="bi bi-shield-check me-1"></i> Pass Authorized';
                 }
-                if (controls) controls.classList.add('d-none');
-                if (lockOverlay) {
-                    lockOverlay.classList.add('d-none');
-                    lockOverlay.classList.remove('d-flex');
-                }
-                generateQrCode(passId);
-            } else {
-                if (badge) {
-                    badge.className = 'badge bg-warning text-dark';
-                    badge.innerHTML = '<i class="bi bi-exclamation-circle me-1"></i> Verification Required';
-                }
-                if (controls) controls.classList.remove('d-none');
-                if (lockOverlay) {
-                    lockOverlay.classList.remove('d-none');
-                    lockOverlay.classList.add('d-flex');
-                }
-                const container = document.getElementById('qrcode-canvas');
-                if (container) container.innerHTML = '';
             }
+            if (controls) controls.classList.add('d-none');
+            if (lockOverlay) {
+                lockOverlay.classList.add('d-none');
+                lockOverlay.classList.remove('d-flex');
+            }
+
+            // Immediately auto-generate and display the QR code
+            generateQrCode(passId);
         }
 
         async function sendEmailOtp() {

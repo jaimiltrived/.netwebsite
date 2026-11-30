@@ -291,9 +291,9 @@ namespace main.site
 
             string insertSql = @"
                 INSERT INTO tbl_Visitors
-                (PassId, FullName, Email, Phone, Company, Purpose, HostEmployeeId, DepartmentId, VisitDate, VisitTime, Status, PhotoUrl, IdProofUrl, QrToken)
+                (PassId, FullName, Email, Phone, Company, Purpose, HostEmployeeId, DepartmentId, VisitDate, VisitTime, Status, PhotoUrl, IdProofUrl, QrToken, EmailVerified)
                 VALUES
-                (@passId, @name, @email, @phone, @company, @purpose, @hostId, @deptId, @vDate, @vTime, @status, @photo, @idProof, @token)";
+                (@passId, @name, @email, @phone, @company, @purpose, @hostId, @deptId, @vDate, @vTime, @status, @photo, @idProof, @token, 1)";
 
             try
             {
