@@ -131,6 +131,10 @@ namespace main.site
                         HandleEditVisitor(context, body);
                         break;
 
+                    case "delete_visitor":
+                        HandleDeleteVisitor(context, body);
+                        break;
+
                     case "verify_pass":
                         HandleVerifyPass(context);
                         break;
@@ -797,9 +801,21 @@ namespace main.site
         {
             string passId = body?["id"]?.ToString() ?? "";
             string name = body?["name"]?.ToString() ?? "";
+            string email = body?["email"]?.ToString();
+            string phone = body?["phone"]?.ToString();
             string company = body?["company"]?.ToString() ?? "";
+            string purpose = body?["purpose"]?.ToString();
             string host = body?["host"]?.ToString() ?? "";
+            string dept = body?["department"]?.ToString() ?? "";
+            string dateStr = body?["date"]?.ToString();
+            string timeStr = body?["time"]?.ToString();
             string status = body?["status"]?.ToString() ?? "";
+
+            if (string.IsNullOrWhiteSpace(passId))
+            {
+                SendJson(context, new { success = false, message = "Pass ID is required." });
+                return;
+            }
 
             int? hostId = null;
             if (!string.IsNullOrWhiteSpace(host))
@@ -808,15 +824,62 @@ namespace main.site
                 if (hObj != null) hostId = Convert.ToInt32(hObj);
             }
 
-            string sql = "UPDATE tbl_Visitors SET FullName = @name, Company = @company, HostEmployeeId = COALESCE(@hid, HostEmployeeId), Status = @status WHERE PassId = @id";
+            int? deptId = null;
+            if (!string.IsNullOrWhiteSpace(dept))
+            {
+                object dObj = DbHelper.ExecuteScalar("SELECT DepartmentId FROM tbl_Departments WHERE LOWER(DepartmentName) LIKE LOWER(@d) LIMIT 1", new MySqlParameter("@d", "%" + dept.Trim() + "%"));
+                if (dObj != null) deptId = Convert.ToInt32(dObj);
+            }
+
+            object normalizedDateObj = DBNull.Value;
+            if (!string.IsNullOrWhiteSpace(dateStr) && DateTime.TryParse(dateStr, out DateTime parsed))
+            {
+                normalizedDateObj = parsed.ToString("yyyy-MM-dd");
+            }
+
+            string sql = @"
+                UPDATE tbl_Visitors
+                SET FullName = @name,
+                    Email = COALESCE(@email, Email),
+                    Phone = COALESCE(@phone, Phone),
+                    Company = @company,
+                    Purpose = COALESCE(@purpose, Purpose),
+                    HostEmployeeId = COALESCE(@hid, HostEmployeeId),
+                    DepartmentId = COALESCE(@did, DepartmentId),
+                    VisitDate = COALESCE(@vdate, VisitDate),
+                    VisitTime = COALESCE(@vtime, VisitTime),
+                    Status = @status
+                WHERE PassId = @id";
+
             DbHelper.ExecuteNonQuery(sql,
                 new MySqlParameter("@name", name),
+                new MySqlParameter("@email", (object)email ?? DBNull.Value),
+                new MySqlParameter("@phone", (object)phone ?? DBNull.Value),
                 new MySqlParameter("@company", company),
+                new MySqlParameter("@purpose", (object)purpose ?? DBNull.Value),
                 new MySqlParameter("@hid", (object)hostId ?? DBNull.Value),
+                new MySqlParameter("@did", (object)deptId ?? DBNull.Value),
+                new MySqlParameter("@vdate", normalizedDateObj),
+                new MySqlParameter("@vtime", (object)timeStr ?? DBNull.Value),
                 new MySqlParameter("@status", status),
                 new MySqlParameter("@id", passId));
 
             SendJson(context, new { success = true, message = "Visitor updated successfully" });
+        }
+
+        private void HandleDeleteVisitor(HttpContext context, JObject body)
+        {
+            string passId = body?["id"]?.ToString() ?? "";
+            if (string.IsNullOrWhiteSpace(passId))
+            {
+                SendJson(context, new { success = false, message = "Pass ID is required." });
+                return;
+            }
+
+            DbHelper.ExecuteNonQuery("DELETE FROM tbl_Visitors WHERE PassId = @id OR CAST(VisitorId AS CHAR) = @id",
+                new MySqlParameter("@id", passId.Trim()));
+
+            SendJson(context, new { success = true, message = "Visitor deleted successfully" });
         }
         #endregion
 

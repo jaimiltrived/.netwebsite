@@ -354,7 +354,7 @@
 
         const addForm = document.getElementById('add-visitor-form');
         if (addForm) {
-            addForm.addEventListener('submit', (e) => {
+            addForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 if (window.SVPMSForms && !window.SVPMSForms.validateForm(addForm, true)) {
                     return;
@@ -373,7 +373,7 @@
 
                 const visitors = getUpcomingVisitors();
                 const newVis = {
-                    id: 'VP-UP' + Math.floor(1000 + Math.random() * 9000),
+                    id: 'VIS-2026-' + Math.floor(100000 + Math.random() * 900000),
                     name,
                     email,
                     phone,
@@ -389,6 +389,17 @@
                     entryTime: '',
                     exitTime: ''
                 };
+
+                if (window.SVPMS && window.SVPMS.apiPost) {
+                    const res = await window.SVPMS.apiPost('register_visitor', newVis);
+                    if (!res || !res.success) {
+                        Swal.fire('Database Error', (res && res.message) || 'Could not save visitor to MySQL.', 'error');
+                        return;
+                    }
+                    if (res.passId) newVis.id = res.passId;
+                    if (res.qrToken) newVis.qrToken = res.qrToken;
+                    if (res.status) newVis.status = res.status;
+                }
 
                 visitors.unshift(newVis);
                 saveUpcomingVisitors(visitors);
@@ -414,7 +425,7 @@
 
         const editForm = document.getElementById('edit-visitor-form');
         if (editForm) {
-            editForm.addEventListener('submit', (e) => {
+            editForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 if (window.SVPMSForms && !window.SVPMSForms.validateForm(editForm, true)) {
                     return;
@@ -431,6 +442,14 @@
                 const time = document.getElementById('editVisTime').value;
                 const status = document.getElementById('editVisStatus').value;
                 const purpose = document.getElementById('editVisPurpose') ? document.getElementById('editVisPurpose').value.trim() : '';
+
+                if (window.SVPMS && window.SVPMS.apiPost) {
+                    const res = await window.SVPMS.apiPost('edit_visitor', { id: visId, name, email, phone, company, host, department: dept, date, time, status, purpose });
+                    if (!res || !res.success) {
+                        Swal.fire('Database Error', (res && res.message) || 'Could not update visitor in MySQL.', 'error');
+                        return;
+                    }
+                }
 
                 const visitors = getUpcomingVisitors();
                 const idx = visitors.findIndex(v => v.id === visId);

@@ -1114,10 +1114,10 @@ function initVisitorEditHandler() {
         });
     }
 
-    // Add visitor form submit
+    // Add visitor form submit (Admin directory only)
     const addForm = document.getElementById('add-visitor-form');
-    if (addForm) {
-        addForm.addEventListener('submit', (e) => {
+    if (addForm && document.getElementById('visitors-table-body')) {
+        addForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (window.SVPMSForms && !window.SVPMSForms.validateForm(addForm, true)) {
                 return;
@@ -1135,7 +1135,7 @@ function initVisitorEditHandler() {
             const purpose = document.getElementById('addVisPurpose') ? document.getElementById('addVisPurpose').value.trim() : 'Official Visit';
 
             const newVisitor = {
-                id: 'VP-26' + Math.floor(1000 + Math.random() * 9000),
+                id: 'VIS-2026-' + Math.floor(100000 + Math.random() * 900000),
                 name,
                 email,
                 phone,
@@ -1151,6 +1151,17 @@ function initVisitorEditHandler() {
                 entryTime: '',
                 exitTime: ''
             };
+
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                const res = await window.SVPMS.apiPost('register_visitor', newVisitor);
+                if (!res || !res.success) {
+                    Swal.fire('Database Error', (res && res.message) || 'Could not save visitor to MySQL.', 'error');
+                    return;
+                }
+                if (res.passId) newVisitor.id = res.passId;
+                if (res.qrToken) newVisitor.qrToken = res.qrToken;
+                if (res.status) newVisitor.status = res.status;
+            }
 
             const visitors = getVisitors();
             visitors.unshift(newVisitor);
@@ -1169,7 +1180,7 @@ function initVisitorEditHandler() {
             renderVisitorsTable(filterSelect ? filterSelect.value : '');
 
             if (typeof showSuccessToast === 'function') {
-                showSuccessToast(`Visitor ${name} registered successfully.`);
+                showSuccessToast(`Visitor ${name} registered (${newVisitor.id}).`);
             } else {
                 Swal.fire({
                     title: 'Registered!',
@@ -1181,10 +1192,10 @@ function initVisitorEditHandler() {
         });
     }
 
-    // Edit visitor form submit
+    // Edit visitor form submit (Admin directory only)
     const editForm = document.getElementById('edit-visitor-form');
-    if (editForm) {
-        editForm.addEventListener('submit', (e) => {
+    if (editForm && document.getElementById('visitors-table-body')) {
+        editForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (window.SVPMSForms && !window.SVPMSForms.validateForm(editForm, true)) {
                 return;
@@ -1200,6 +1211,14 @@ function initVisitorEditHandler() {
             const date = document.getElementById('editVisDate').value;
             const time = document.getElementById('editVisTime').value;
             const status = document.getElementById('editVisStatus').value;
+
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                const res = await window.SVPMS.apiPost('edit_visitor', { id: visId, name, email, phone, company, host, department: dept, date, time, status });
+                if (!res || !res.success) {
+                    Swal.fire('Database Error', (res && res.message) || 'Could not update visitor in MySQL.', 'error');
+                    return;
+                }
+            }
 
             const visitors = getVisitors();
             const idx = visitors.findIndex(v => v.id === visId);
@@ -1275,8 +1294,11 @@ function deleteVisitor(visId) {
         cancelButtonColor: '#64748B',
         confirmButtonText: 'Yes, Delete',
         cancelButtonText: 'Cancel'
-    }).then((result) => {
+    }).then(async (result) => {
         if (result.isConfirmed) {
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                await window.SVPMS.apiPost('delete_visitor', { id: visId });
+            }
             const updated = visitors.filter(item => item.id !== visId);
             saveVisitors(updated);
             renderVisitorsTable();

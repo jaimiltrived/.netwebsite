@@ -34,11 +34,15 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body)
             });
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            return await res.json();
+            let data = null;
+            try { data = await res.json(); } catch (e) { }
+            if (!res.ok) {
+                return data || { success: false, message: 'HTTP ' + res.status };
+            }
+            return data;
         } catch (err) {
             console.warn('API POST [' + action + '] failed:', err);
-            return null;
+            return { success: false, message: err.message || 'Network error' };
         }
     }
 

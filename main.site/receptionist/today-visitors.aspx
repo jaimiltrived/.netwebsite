@@ -376,7 +376,7 @@
         // Add visitor form submit
         const addForm = document.getElementById('add-visitor-form');
         if (addForm) {
-            addForm.addEventListener('submit', (e) => {
+            addForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 if (window.SVPMSForms && !window.SVPMSForms.validateForm(addForm, true)) {
                     return;
@@ -395,7 +395,7 @@
 
                 const visitors = getTodayVisitors();
                 const newVis = {
-                    id: 'VP-26' + Math.floor(1000 + Math.random() * 9000),
+                    id: 'VIS-2026-' + Math.floor(100000 + Math.random() * 900000),
                     name,
                     email,
                     phone,
@@ -409,8 +409,19 @@
                     photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
                     idProof: 'https://placehold.co/400x250/2563eb/ffffff?text=' + encodeURIComponent(name) + '+ID',
                     entryTime: status === 'Inside' ? time : '',
-                    exitTime: status === 'Exited' ? time : ''
+                    exitTime: status === 'Exited' || status === 'Completed' ? time : ''
                 };
+
+                if (window.SVPMS && window.SVPMS.apiPost) {
+                    const res = await window.SVPMS.apiPost('register_visitor', newVis);
+                    if (!res || !res.success) {
+                        Swal.fire('Database Error', (res && res.message) || 'Could not save visitor to MySQL.', 'error');
+                        return;
+                    }
+                    if (res.passId) newVis.id = res.passId;
+                    if (res.qrToken) newVis.qrToken = res.qrToken;
+                    if (res.status) newVis.status = res.status;
+                }
 
                 visitors.unshift(newVis);
                 saveTodayVisitors(visitors);
@@ -438,7 +449,7 @@
         // Edit visitor form submit
         const editForm = document.getElementById('edit-visitor-form');
         if (editForm) {
-            editForm.addEventListener('submit', (e) => {
+            editForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 if (window.SVPMSForms && !window.SVPMSForms.validateForm(editForm, true)) {
                     return;
@@ -455,6 +466,14 @@
                 const time = document.getElementById('editVisTime').value;
                 const status = document.getElementById('editVisStatus').value;
                 const purpose = document.getElementById('editVisPurpose') ? document.getElementById('editVisPurpose').value.trim() : '';
+
+                if (window.SVPMS && window.SVPMS.apiPost) {
+                    const res = await window.SVPMS.apiPost('edit_visitor', { id: visId, name, email, phone, company, host, department: dept, date, time, status, purpose });
+                    if (!res || !res.success) {
+                        Swal.fire('Database Error', (res && res.message) || 'Could not update visitor in MySQL.', 'error');
+                        return;
+                    }
+                }
 
                 const visitors = getTodayVisitors();
                 const idx = visitors.findIndex(v => v.id === visId);
