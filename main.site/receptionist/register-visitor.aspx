@@ -97,12 +97,12 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label-premium" for="vDate">Scheduled Date<span class="required-indicator">*</span></label>
-                                    <input type="date" class="form-control form-control-premium" id="vDate" onclick="this.showPicker && this.showPicker()" onfocus="this.showPicker && this.showPicker()" required>
+                                    <input type="date" class="form-control form-control-premium" id="vDate" onclick="try{if(this.showPicker)this.showPicker();}catch(e){}" required>
                                     <div class="invalid-feedback">Please select a visit date.</div>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label-premium" for="vTime">Expected Time Slot<span class="required-indicator">*</span></label>
-                                    <input type="time" class="form-control form-control-premium" id="vTime" value="10:00" onclick="this.showPicker && this.showPicker()" onfocus="this.showPicker && this.showPicker()" required>
+                                    <input type="time" class="form-control form-control-premium" id="vTime" value="10:00" onclick="try{if(this.showPicker)this.showPicker();}catch(e){}" required>
                                     <div class="invalid-feedback">Please select a visit time.</div>
                                 </div>
                             </div>
@@ -192,11 +192,12 @@
 <script src="../assets/js/forms.js"></script>
 <script>
     (function () {
-        const todayIso = new Date().toISOString().split('T')[0];
+        const now = new Date();
+        const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         const vDate = document.getElementById('vDate');
         if (vDate) {
-            vDate.min = todayIso;
-            if (!vDate.value) vDate.value = todayIso;
+            vDate.min = todayLocal;
+            if (!vDate.value) vDate.value = todayLocal;
         }
     })();
 </script>

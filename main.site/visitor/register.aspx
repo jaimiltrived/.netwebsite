@@ -102,12 +102,12 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label-premium" for="wDate">Visit Date <span class="text-danger">*</span></label>
-                                <input type="date" class="form-control form-control-premium" id="wDate" onclick="this.showPicker && this.showPicker()" onfocus="this.showPicker && this.showPicker()" required>
+                                <input type="date" class="form-control form-control-premium" id="wDate" onclick="try{if(this.showPicker)this.showPicker();}catch(e){}" required>
                                 <div class="invalid-feedback">Please select a visit date.</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label-premium" for="wTime">Visit Time <span class="text-danger">*</span></label>
-                                <input type="time" class="form-control form-control-premium" id="wTime" value="10:00" onclick="this.showPicker && this.showPicker()" onfocus="this.showPicker && this.showPicker()" required>
+                                <input type="time" class="form-control form-control-premium" id="wTime" value="10:00" onclick="try{if(this.showPicker)this.showPicker();}catch(e){}" required>
                                 <div class="invalid-feedback">Please select a visit time.</div>
                             </div>
                         </div>
@@ -229,15 +229,25 @@
 <asp:Content ID="Content3" ContentPlaceHolderID="ScriptsContent" runat="server">
 <script src="../assets/js/forms.js"></script>
 <script>
-        // Set minDate = today and auto-fill today's date on native date picker
-        (function initDateTimeDefaults() {
-            const todayIso = new Date().toISOString().split('T')[0];
+        // Set minDate = today (local) and auto-fill today's date on native date picker
+        function ensureDateTimeDefaults() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const todayLocal = `${yyyy}-${mm}-${dd}`;
             const dateEl = document.getElementById('wDate');
             if (dateEl) {
-                dateEl.min = todayIso;
-                if (!dateEl.value) dateEl.value = todayIso;
+                dateEl.min = todayLocal;
+                if (!dateEl.value) dateEl.value = todayLocal;
             }
-        })();
+            const timeEl = document.getElementById('wTime');
+            if (timeEl && !timeEl.value) {
+                timeEl.value = '10:00';
+            }
+        }
+        document.addEventListener('DOMContentLoaded', ensureDateTimeDefaults);
+        ensureDateTimeDefaults();
 
         // Drag and drop Identity ID preview
         const dropZone = document.getElementById('id-drop-zone');
@@ -341,6 +351,7 @@
             currentStep = step;
             document.getElementById(`step-${currentStep}`).classList.remove('d-none');
             document.getElementById(`step-badge-${currentStep}`).classList.add('active');
+            if (currentStep === 2) ensureDateTimeDefaults();
 
             // Button controls visibility
             if (currentStep === 1) {
