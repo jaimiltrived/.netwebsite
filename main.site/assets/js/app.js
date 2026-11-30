@@ -193,6 +193,20 @@
         const form = document.getElementById('addVisitorForm') || document.getElementById('add-visitor-form');
         if (!form) return true;
         if (window.SVPMSForms && !window.SVPMSForms.validateForm(form, true)) {
+            const invalidLabels = Array.from(form.querySelectorAll('.is-invalid')).map(el => {
+                const lbl = el.id ? form.querySelector(`label[for="${el.id}"]`) : null;
+                return lbl ? lbl.textContent.replace('*', '').trim() : (el.placeholder || el.id || 'Field');
+            });
+            if (typeof Swal !== 'undefined') {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Data Not Saved — Check Form',
+                    text: invalidLabels.length
+                        ? 'Please fix or fill: ' + invalidLabels.join(', ')
+                        : 'Please complete all required fields before submitting.',
+                    confirmButtonColor: '#F59E0B'
+                });
+            }
             return false;
         }
         return true;

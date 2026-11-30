@@ -295,24 +295,69 @@ namespace main.site
                 VALUES
                 (@passId, @name, @email, @phone, @company, @purpose, @hostId, @deptId, @vDate, @vTime, @status, @photo, @idProof, @token)";
 
-            ExecuteNonQuery(insertSql,
-                new MySqlParameter("@passId", passId),
-                new MySqlParameter("@name", name.Trim()),
-                new MySqlParameter("@email", email.Trim()),
-                new MySqlParameter("@phone", phone.Trim()),
-                new MySqlParameter("@company", company.Trim()),
-                new MySqlParameter("@purpose", finalPurpose),
-                new MySqlParameter("@hostId", hostId.HasValue ? (object)hostId.Value : DBNull.Value),
-                new MySqlParameter("@deptId", deptId.HasValue ? (object)deptId.Value : DBNull.Value),
-                new MySqlParameter("@vDate", normalizedDate),
-                new MySqlParameter("@vTime", normalizedTime),
-                new MySqlParameter("@status", finalStatus),
-                new MySqlParameter("@photo", photoUrl),
-                new MySqlParameter("@idProof", idProofUrl),
-                new MySqlParameter("@token", qrToken));
+            try
+            {
+                ExecuteNonQuery(insertSql,
+                    new MySqlParameter("@passId", passId),
+                    new MySqlParameter("@name", name.Trim()),
+                    new MySqlParameter("@email", email.Trim()),
+                    new MySqlParameter("@phone", phone.Trim()),
+                    new MySqlParameter("@company", company.Trim()),
+                    new MySqlParameter("@purpose", finalPurpose),
+                    new MySqlParameter("@hostId", hostId.HasValue ? (object)hostId.Value : DBNull.Value),
+                    new MySqlParameter("@deptId", deptId.HasValue ? (object)deptId.Value : DBNull.Value),
+                    new MySqlParameter("@vDate", normalizedDate),
+                    new MySqlParameter("@vTime", normalizedTime),
+                    new MySqlParameter("@status", finalStatus),
+                    new MySqlParameter("@photo", photoUrl),
+                    new MySqlParameter("@idProof", idProofUrl),
+                    new MySqlParameter("@token", qrToken));
 
-            message = $"Visitor {name.Trim()} registered ({passId}).";
-            return true;
+                message = $"Visitor {name.Trim()} saved to MySQL database (Pass ID: {passId}).";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                message = "Could not save visitor to MySQL database: " + ex.Message;
+                return false;
+            }
+        }
+
+        public static void ShowVisitorSubmitAlert(System.Web.UI.Page page, bool ok, string message, string modalId = "addVisitorModal")
+        {
+            if (page == null) return;
+            string safeMsg = System.Web.HttpUtility.JavaScriptStringEncode(message ?? "");
+            string safeModal = System.Web.HttpUtility.JavaScriptStringEncode(modalId ?? "addVisitorModal");
+
+            string script = ok
+                ? $@"
+                    document.addEventListener('DOMContentLoaded', function () {{
+                        if (typeof Swal !== 'undefined') {{
+                            Swal.fire({{
+                                icon: 'success',
+                                title: 'Saved to Database!',
+                                text: '{safeMsg}',
+                                confirmButtonColor: '#2563EB'
+                            }});
+                        }}
+                    }});"
+                : $@"
+                    document.addEventListener('DOMContentLoaded', function () {{
+                        var modalEl = document.getElementById('{safeModal}');
+                        if (modalEl && typeof bootstrap !== 'undefined') {{
+                            (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).show();
+                        }}
+                        if (typeof Swal !== 'undefined') {{
+                            Swal.fire({{
+                                icon: 'warning',
+                                title: 'Data Not Saved to Database',
+                                text: '{safeMsg}',
+                                confirmButtonColor: '#EF4444'
+                            }});
+                        }}
+                    }});";
+
+            page.ClientScript.RegisterStartupScript(page.GetType(), "VisitorSubmitAlert", script, true);
         }
     }
 }

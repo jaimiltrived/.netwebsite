@@ -35,7 +35,6 @@ namespace main.site
                 out passId,
                 out message);
 
-            string safeMsg = HttpUtility.JavaScriptStringEncode(message);
             if (ok)
             {
                 addVisName.Text = "";
@@ -45,29 +44,9 @@ namespace main.site
                 addVisPurpose.Text = "";
                 addVisDate.Text = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd");
                 addVisTime.Text = "10:00 AM";
+            }
 
-                string script = $@"
-                    document.addEventListener('DOMContentLoaded', function () {{
-                        if (typeof Swal !== 'undefined') {{
-                            Swal.fire('Saved!', '{safeMsg}', 'success');
-                        }}
-                    }});";
-                ClientScript.RegisterStartupScript(this.GetType(), "AddUpcomingResult", script, true);
-            }
-            else
-            {
-                string script = $@"
-                    document.addEventListener('DOMContentLoaded', function () {{
-                        var modalEl = document.getElementById('addVisitorModal');
-                        if (modalEl && typeof bootstrap !== 'undefined') {{
-                            (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).show();
-                        }}
-                        if (typeof Swal !== 'undefined') {{
-                            Swal.fire('Database Error', '{safeMsg}', 'error');
-                        }}
-                    }});";
-                ClientScript.RegisterStartupScript(this.GetType(), "AddUpcomingResult", script, true);
-            }
+            DbHelper.ShowVisitorSubmitAlert(this, ok, message);
         }
     }
 }
