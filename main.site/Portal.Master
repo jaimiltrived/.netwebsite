@@ -205,13 +205,13 @@
     <script src="<%= ResolveUrl("~/assets/js/auth.js") %>"></script>
     <script src="<%= ResolveUrl("~/assets/js/sidebar.js") %>"></script>
     <script src="<%= ResolveUrl("~/assets/js/notifications.js") %>"></script>
-    <script src="<%= ResolveUrl("~/assets/js/forms.js") %>"></script>
+    <script src="<%= ResolveUrl("~/assets/js/forms.js?v=20261130") %>"></script>
     <script src="<%= ResolveUrl("~/assets/js/charts.js") %>"></script>
     <script src="<%= ResolveUrl("~/assets/js/tables.js") %>"></script>
-    <script src="<%= ResolveUrl("~/assets/js/admin.js") %>"></script>
-    <script src="<%= ResolveUrl("~/assets/js/receptionist.js") %>"></script>
-    <script src="<%= ResolveUrl("~/assets/js/security.js") %>"></script>
-    <script src="<%= ResolveUrl("~/assets/js/app.js") %>"></script>
+    <script src="<%= ResolveUrl("~/assets/js/admin.js?v=20261130") %>"></script>
+    <script src="<%= ResolveUrl("~/assets/js/receptionist.js?v=20261130") %>"></script>
+    <script src="<%= ResolveUrl("~/assets/js/security.js?v=20261130") %>"></script>
+    <script src="<%= ResolveUrl("~/assets/js/app.js?v=20261130") %>"></script>
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
