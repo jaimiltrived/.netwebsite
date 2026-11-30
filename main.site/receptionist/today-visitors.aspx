@@ -345,8 +345,11 @@
             cancelButtonColor: '#64748B',
             confirmButtonText: 'Yes, Delete',
             cancelButtonText: 'Cancel'
-        }).then((result) => {
+        }).then(async (result) => {
             if (result.isConfirmed) {
+                if (window.SVPMS && window.SVPMS.apiPost) {
+                    await window.SVPMS.apiPost('delete_visitor', { id: visId });
+                }
                 const updated = visitors.filter(item => item.id !== visId);
                 saveTodayVisitors(updated);
                 renderTodayVisitorsTable(document.getElementById('today-status-filter')?.value || '');
@@ -356,6 +359,10 @@
             }
         });
     }
+
+    window.addEventListener('svpms:synced', () => {
+        renderTodayVisitorsTable(document.getElementById('today-status-filter')?.value || '');
+    });
 
     document.addEventListener('DOMContentLoaded', () => {
         // Default today's date in add modal

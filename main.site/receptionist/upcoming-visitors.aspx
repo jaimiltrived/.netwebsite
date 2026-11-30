@@ -97,7 +97,7 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label-premium" for="addVisTime">Scheduled Time <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control form-control-premium" id="addVisTime" placeholder="10:00 AM" required>
+                                <input type="text" class="form-control form-control-premium" id="addVisTime" value="10:00 AM" placeholder="10:00 AM" required>
                                 <div class="invalid-feedback">Please specify schedule time.</div>
                             </div>
                             <div class="col-md-4">
@@ -331,8 +331,11 @@
             cancelButtonColor: '#64748B',
             confirmButtonText: 'Yes, Delete',
             cancelButtonText: 'Cancel'
-        }).then((result) => {
+        }).then(async (result) => {
             if (result.isConfirmed) {
+                if (window.SVPMS && window.SVPMS.apiPost) {
+                    await window.SVPMS.apiPost('delete_visitor', { id: visId });
+                }
                 const updated = visitors.filter(item => item.id !== visId);
                 saveUpcomingVisitors(updated);
                 renderUpcomingTable();
@@ -342,6 +345,10 @@
             }
         });
     }
+
+    window.addEventListener('svpms:synced', () => {
+        renderUpcomingTable();
+    });
 
     document.addEventListener('DOMContentLoaded', () => {
         // Default tomorrow's date for upcoming
