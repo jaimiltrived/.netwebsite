@@ -351,11 +351,14 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
-        // Default tomorrow's date for upcoming
-        const tmrw = new Date();
-        tmrw.setDate(tmrw.getDate() + 1);
+        // Default tomorrow's local date for upcoming
+        const getLocalTomorrow = () => {
+            const d = new Date();
+            d.setDate(d.getDate() + 1);
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        };
         const dateInput = document.getElementById('addVisDate');
-        if (dateInput) dateInput.value = tmrw.toISOString().split('T')[0];
+        if (dateInput) dateInput.value = getLocalTomorrow();
 
         renderUpcomingTable();
 
@@ -418,6 +421,7 @@
                 }
 
                 addForm.reset();
+                if (dateInput) dateInput.value = getLocalTomorrow();
                 addForm.classList.remove('was-validated');
 
                 renderUpcomingTable();

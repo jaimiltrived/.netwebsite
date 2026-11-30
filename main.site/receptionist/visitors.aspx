@@ -105,7 +105,7 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label-premium" for="addVisTime">Schedule Time <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control form-control-premium" id="addVisTime" placeholder="10:00 AM" required>
+                                <input type="text" class="form-control form-control-premium" id="addVisTime" value="10:00 AM" placeholder="10:00 AM" required>
                                 <div class="invalid-feedback">Please specify arrival time.</div>
                             </div>
                             <div class="col-md-4">
@@ -365,6 +365,13 @@
     });
 
     document.addEventListener('DOMContentLoaded', () => {
+        const getLocalToday = () => {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        };
+        const addDateEl = document.getElementById('addVisDate');
+        if (addDateEl && !addDateEl.value) addDateEl.value = getLocalToday();
+
         renderRecVisitorsTable();
 
         const statusFilter = document.getElementById('rec-status-filter');
@@ -433,6 +440,7 @@
                 }
 
                 addForm.reset();
+                if (addDateEl) addDateEl.value = getLocalToday();
                 addForm.classList.remove('was-validated');
                 addForm.querySelectorAll('.is-valid, .is-invalid').forEach(el => el.classList.remove('is-valid', 'is-invalid'));
 

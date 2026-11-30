@@ -137,7 +137,7 @@
 
     function populateDropdowns(employees, departments, buildings, gates) {
         // Populate Host Employee Dropdowns
-        const hostSelects = ['wHost', 'vHost', 'walkHost', 'pubHost'];
+        const hostSelects = ['wHost', 'vHost', 'walkHost', 'pubHost', 'addVisHost', 'editVisHost'];
         hostSelects.forEach(id => {
             const sel = document.getElementById(id);
             if (sel && employees && employees.length > 0) {
@@ -150,11 +150,14 @@
                     if (emp.name === curVal) opt.selected = true;
                     sel.appendChild(opt);
                 });
+                if (id === 'addVisHost' && !sel.value && sel.options.length > 1) {
+                    sel.selectedIndex = 1;
+                }
             }
         });
 
         // Populate Department Dropdowns
-        const deptSelects = ['wDept', 'vDept', 'pubDept', 'empDept', 'editEmpDept'];
+        const deptSelects = ['wDept', 'vDept', 'pubDept', 'empDept', 'editEmpDept', 'addVisDept', 'editVisDept'];
         deptSelects.forEach(id => {
             const sel = document.getElementById(id);
             if (sel && departments && departments.length > 0) {
@@ -167,6 +170,9 @@
                     if (dept.name === curVal) opt.selected = true;
                     sel.appendChild(opt);
                 });
+                if (id === 'addVisDept' && !sel.value && sel.options.length > 1) {
+                    sel.selectedIndex = 1;
+                }
             }
         });
 
@@ -287,6 +293,24 @@
     document.addEventListener('DOMContentLoaded', () => {
         // Perform live sync with MySQL dotnet database
         syncWithDatabase();
+
+        // Ensure Add Visitor Modal always has valid default date/time when opened
+        document.addEventListener('shown.bs.modal', (e) => {
+            if (e.target && e.target.id === 'addVisitorModal') {
+                const dateEl = document.getElementById('addVisDate');
+                if (dateEl && !dateEl.value) {
+                    const d = new Date();
+                    if (window.location.pathname.toLowerCase().includes('upcoming-visitors')) {
+                        d.setDate(d.getDate() + 1);
+                    }
+                    dateEl.value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                }
+                const timeEl = document.getElementById('addVisTime');
+                if (timeEl && !timeEl.value.trim()) {
+                    timeEl.value = '10:00 AM';
+                }
+            }
+        });
 
         // Initialize Bootstrap Tooltips
         const tooltipTriggerList = Array.from(document.querySelectorAll('[data-bs-toggle="tooltip"]'));

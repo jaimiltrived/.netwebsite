@@ -1141,6 +1141,13 @@ function initVisitorEditHandler() {
     // Add visitor form submit (Admin directory only)
     const addForm = document.getElementById('add-visitor-form');
     if (addForm && document.getElementById('visitors-table-body')) {
+        const getLocalToday = () => {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        };
+        const addDateEl = document.getElementById('addVisDate');
+        if (addDateEl && !addDateEl.value) addDateEl.value = getLocalToday();
+
         addForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (window.SVPMSForms && !window.SVPMSForms.validateForm(addForm, true)) {
@@ -1198,6 +1205,7 @@ function initVisitorEditHandler() {
             }
 
             addForm.reset();
+            if (addDateEl) addDateEl.value = getLocalToday();
             addForm.classList.remove('was-validated');
             addForm.querySelectorAll('.is-valid, .is-invalid').forEach(el => el.classList.remove('is-valid', 'is-invalid'));
 

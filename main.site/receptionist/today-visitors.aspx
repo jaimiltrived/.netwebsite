@@ -105,7 +105,7 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label-premium" for="addVisTime">Expected Time <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control form-control-premium" id="addVisTime" placeholder="10:00 AM" required>
+                                <input type="text" class="form-control form-control-premium" id="addVisTime" value="10:00 AM" placeholder="10:00 AM" required>
                                 <div class="invalid-feedback">Please specify arrival time.</div>
                             </div>
                             <div class="col-md-4">
@@ -366,7 +366,11 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         // Default today's date in add modal
-        const todayStr = new Date().toISOString().split('T')[0];
+        const getLocalToday = () => {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        };
+        const todayStr = getLocalToday();
         const dateInput = document.getElementById('addVisDate');
         if (dateInput) dateInput.value = todayStr;
 
@@ -440,6 +444,7 @@
                 }
 
                 addForm.reset();
+                if (dateInput) dateInput.value = getLocalToday();
                 addForm.classList.remove('was-validated');
                 addForm.querySelectorAll('.is-valid, .is-invalid').forEach(el => el.classList.remove('is-valid', 'is-invalid'));
 

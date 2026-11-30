@@ -106,7 +106,7 @@
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label-premium" for="addVisTime">Schedule Time <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control form-control-premium" id="addVisTime" placeholder="10:00 AM" required>
+                                <input type="text" class="form-control form-control-premium" id="addVisTime" value="10:00 AM" placeholder="10:00 AM" required>
                                 <div class="invalid-feedback">Please specify schedule time.</div>
                             </div>
                             <div class="col-md-4">
