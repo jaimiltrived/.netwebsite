@@ -178,6 +178,13 @@
             loadAndRenderPass(currentPassId);
         });
 
+        window.addEventListener('svpms:synced', async () => {
+            await initVisitorSelector();
+            const sel = document.getElementById('visitor-select-dropdown');
+            if (sel && currentPassId) sel.value = currentPassId;
+            loadAndRenderPass(currentPassId);
+        });
+
         async function initVisitorSelector() {
             const sel = document.getElementById('visitor-select-dropdown');
             if (!sel) return;
@@ -293,24 +300,26 @@
             const controls = document.getElementById('otp-verification-controls');
             const lockOverlay = document.getElementById('qr-locked-overlay');
 
-            // Automatic QR generation for staff / portal users
-            if (badge) {
-                if (isVerified) {
-                    badge.className = 'badge bg-success';
-                    badge.innerHTML = '<i class="bi bi-patch-check-fill me-1"></i> Email Verified';
-                } else {
-                    badge.className = 'badge bg-info text-dark';
-                    badge.innerHTML = '<i class="bi bi-shield-check me-1"></i> Pass Authorized';
-                }
-            }
-            if (controls) controls.classList.add('d-none');
+            // Always hide lock overlay and auto-generate QR on staff QR console
             if (lockOverlay) {
                 lockOverlay.classList.add('d-none');
                 lockOverlay.classList.remove('d-flex');
             }
-
-            // Immediately auto-generate and display the QR code
             generateQrCode(passId);
+
+            if (isVerified) {
+                if (badge) {
+                    badge.className = 'badge bg-success';
+                    badge.innerHTML = '<i class="bi bi-patch-check-fill me-1"></i> Email Verified';
+                }
+                if (controls) controls.classList.add('d-none');
+            } else {
+                if (badge) {
+                    badge.className = 'badge bg-info text-dark';
+                    badge.innerHTML = '<i class="bi bi-qr-code me-1"></i> Auto QR Ready (Optional OTP)';
+                }
+                if (controls) controls.classList.remove('d-none');
+            }
         }
 
         async function sendEmailOtp() {
