@@ -17,7 +17,7 @@
         const qs = new URLSearchParams(params).toString();
         if (qs) url += (url.includes('?') ? '&' : '?') + qs;
         try {
-            const res = await fetch(url);
+            const res = await fetch(url, { credentials: 'same-origin' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             return await res.json();
         } catch (err) {
@@ -31,6 +31,7 @@
         try {
             const res = await fetch(url, {
                 method: 'POST',
+                credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body)
             });

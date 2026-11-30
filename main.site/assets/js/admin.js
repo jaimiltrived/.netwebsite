@@ -1326,8 +1326,21 @@ function blacklistVisitor(visitorId, visitorName) {
                 return 'Please provide a reason (at least 5 characters)!';
             }
         }
-    }).then((result) => {
+    }).then(async (result) => {
         if (result.isConfirmed) {
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                const res = await window.SVPMS.apiPost('add_blacklist', {
+                    passId: visitorId,
+                    visitorName: visitorName,
+                    reason: result.value.trim(),
+                    riskLevel: 'High',
+                    enforcedBy: localStorage.getItem('svpms_name') || 'Admin'
+                });
+                if (res && !res.success) {
+                    Swal.fire('Database Error', res.message || 'Could not add to blacklist.', 'error');
+                    return;
+                }
+            }
             let blacklisted = JSON.parse(localStorage.getItem('svpms_blacklisted_ids') || '[]');
             if (!blacklisted.includes(visitorId)) {
                 blacklisted.push(visitorId);

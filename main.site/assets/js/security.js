@@ -506,7 +506,7 @@ function initIncidentReporting() {
     if (!reportForm || reportForm.dataset.listenerAttached === 'true') return;
     reportForm.dataset.listenerAttached = 'true';
 
-    reportForm.addEventListener('submit', (e) => {
+    reportForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (window.SVPMSForms && !window.SVPMSForms.validateForm(reportForm)) {
             return;
@@ -515,7 +515,27 @@ function initIncidentReporting() {
             return;
         }
         
-        const type = document.getElementById('incType').value;
+        const type = document.getElementById('incType')?.value || 'Security Alert';
+        const severity = document.getElementById('incSeverity')?.value || 'Medium';
+        const passId = document.getElementById('incPassId')?.value?.trim() || '';
+        const gateId = document.getElementById('incGate')?.value || 1;
+        const description = document.getElementById('incDesc')?.value?.trim() || type;
+        const reportedBy = localStorage.getItem('svpms_name') || 'Security Officer';
+
+        if (window.SVPMS && window.SVPMS.apiPost) {
+            const res = await window.SVPMS.apiPost('save_incident', {
+                type,
+                severity,
+                passId,
+                gateId: parseInt(gateId, 10) || 1,
+                description,
+                reportedBy
+            });
+            if (res && !res.success) {
+                Swal.fire('Database Error', res.message || 'Could not save incident report.', 'error');
+                return;
+            }
+        }
         
         Swal.fire({
             title: 'Incident Submitted!',
