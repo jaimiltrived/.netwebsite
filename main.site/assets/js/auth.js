@@ -93,12 +93,12 @@ function checkSession() {
         return;
     }
 
-    // Role verification based on directory
+    // Role verification based on directory (matches Portal.Master.cs)
     if (path.includes('/admin/') && role !== 'admin') {
         window.location.href = prefix + '403.aspx';
-    } else if (path.includes('/receptionist/') && role !== 'receptionist') {
+    } else if (path.includes('/receptionist/') && role !== 'receptionist' && role !== 'host' && role !== 'admin') {
         window.location.href = prefix + '403.aspx';
-    } else if (path.includes('/security/') && role !== 'security') {
+    } else if (path.includes('/security/') && role !== 'security' && role !== 'admin') {
         window.location.href = prefix + '403.aspx';
     }
 }
