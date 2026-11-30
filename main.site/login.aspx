@@ -200,16 +200,16 @@
                     <div class="mt-4 pt-4 border-top">
                         <h6 class="text-semibold text-color-secondary mb-3 text-center">Demo Quick-Logins</h6>
                         <div class="d-flex flex-column gap-2">
-                            <button type="button" class="demo-pill-btn" onclick="demoLogin('admin@svpms.demo', 'admin123')">
-                                <span><i class="bi bi-gear-fill text-primary me-2"></i> Super Admin (Rajesh Sharma)</span>
+                            <button type="button" class="demo-pill-btn" onclick="demoLogin('admin@college.edu', 'admin123')">
+                                <span><i class="bi bi-gear-fill text-primary me-2"></i> Super Admin (Aarav Mehta / admin)</span>
                                 <i class="bi bi-arrow-right-short text-muted fs-5"></i>
                             </button>
-                            <button type="button" class="demo-pill-btn" onclick="demoLogin('reception@svpms.demo', 'reception123')">
-                                <span><i class="bi bi-person-badge-fill text-secondary me-2"></i> Receptionist (Pooja Patel)</span>
+                            <button type="button" class="demo-pill-btn" onclick="demoLogin('reception@college.edu', 'reception123')">
+                                <span><i class="bi bi-person-badge-fill text-secondary me-2"></i> Receptionist (Sunita Rao / receptionist)</span>
                                 <i class="bi bi-arrow-right-short text-muted fs-5"></i>
                             </button>
-                            <button type="button" class="demo-pill-btn" onclick="demoLogin('security@svpms.demo', 'security123')">
-                                <span><i class="bi bi-shield-fill text-success me-2"></i> Security Officer (Vikram Singh)</span>
+                            <button type="button" class="demo-pill-btn" onclick="demoLogin('security@college.edu', 'security123')">
+                                <span><i class="bi bi-shield-fill text-success me-2"></i> Security Officer (Vikram Singh / security)</span>
                                 <i class="bi bi-arrow-right-short text-muted fs-5"></i>
                             </button>
                         </div>
