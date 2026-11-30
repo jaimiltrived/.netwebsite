@@ -97,12 +97,12 @@
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label-premium" for="vDate">Scheduled Date<span class="required-indicator">*</span></label>
-                                    <input type="text" class="form-control form-control-premium datepicker-premium" id="vDate" placeholder="YYYY-MM-DD" required>
+                                    <input type="date" class="form-control form-control-premium" id="vDate" onclick="this.showPicker && this.showPicker()" onfocus="this.showPicker && this.showPicker()" required>
                                     <div class="invalid-feedback">Please select a visit date.</div>
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label-premium" for="vTime">Expected Time Slot<span class="required-indicator">*</span></label>
-                                    <input type="text" class="form-control form-control-premium timepicker-premium" id="vTime" placeholder="HH:MM" required>
+                                    <input type="time" class="form-control form-control-premium" id="vTime" value="10:00" onclick="this.showPicker && this.showPicker()" onfocus="this.showPicker && this.showPicker()" required>
                                     <div class="invalid-feedback">Please select a visit time.</div>
                                 </div>
                             </div>
@@ -189,6 +189,15 @@
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="ScriptsContent" runat="server">
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="../assets/js/forms.js"></script>
+<script>
+    (function () {
+        const todayIso = new Date().toISOString().split('T')[0];
+        const vDate = document.getElementById('vDate');
+        if (vDate) {
+            vDate.min = todayIso;
+            if (!vDate.value) vDate.value = todayIso;
+        }
+    })();
+</script>
 </asp:Content>

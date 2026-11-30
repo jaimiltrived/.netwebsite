@@ -102,12 +102,12 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label-premium" for="wDate">Visit Date <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control form-control-premium" id="wDate" placeholder="Select Date" required>
+                                <input type="date" class="form-control form-control-premium" id="wDate" onclick="this.showPicker && this.showPicker()" onfocus="this.showPicker && this.showPicker()" required>
                                 <div class="invalid-feedback">Please select a visit date.</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label-premium" for="wTime">Visit Time <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control form-control-premium" id="wTime" placeholder="Select Time" required>
+                                <input type="time" class="form-control form-control-premium" id="wTime" value="10:00" onclick="this.showPicker && this.showPicker()" onfocus="this.showPicker && this.showPicker()" required>
                                 <div class="invalid-feedback">Please select a visit time.</div>
                             </div>
                         </div>
@@ -227,12 +227,17 @@
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="ScriptsContent" runat="server">
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="../assets/js/forms.js"></script>
 <script>
-        // Init Pickers
-        flatpickr("#wDate", { minDate: "today", dateFormat: "Y-m-d" });
-        flatpickr("#wTime", { noCalendar: true, enableTime: true, dateFormat: "H:i" });
+        // Set minDate = today and auto-fill today's date on native date picker
+        (function initDateTimeDefaults() {
+            const todayIso = new Date().toISOString().split('T')[0];
+            const dateEl = document.getElementById('wDate');
+            if (dateEl) {
+                dateEl.min = todayIso;
+                if (!dateEl.value) dateEl.value = todayIso;
+            }
+        })();
 
         // Drag and drop Identity ID preview
         const dropZone = document.getElementById('id-drop-zone');
