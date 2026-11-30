@@ -421,8 +421,8 @@
             const purpose = document.getElementById('wPurpose').value;
             const date = document.getElementById('wDate').value;
             const time = document.getElementById('wTime').value;
-            const photoSrc = photoPreview.src;
-            const idProofSrc = idPreview.src || 'https://placehold.co/400x250/06b6d4/ffffff?text=Uploaded+Identity+Proof';
+            const photoSrc = photoPreview.getAttribute('src') ? photoPreview.src : 'https://placehold.co/150x150/2563eb/ffffff?text=Visitor';
+            const idProofSrc = idPreview.getAttribute('src') ? idPreview.src : 'https://placehold.co/400x250/06b6d4/ffffff?text=Uploaded+Identity+Proof';
 
             let generatedPassId = 'VIS-2026-' + Math.floor(100000 + Math.random() * 900000);
 
@@ -451,6 +451,11 @@
                     if (res && res.success && res.passId) {
                         generatedPassId = res.passId;
                         newVisitor.id = res.passId;
+                        if (res.qrToken) newVisitor.qrToken = res.qrToken;
+                        if (res.status) newVisitor.status = res.status;
+                    } else if (res && !res.success) {
+                        Swal.fire('Registration Failed', res.message || 'Could not submit visit request.', 'error');
+                        return;
                     }
                 } catch (err) {
                     console.warn('Backend API registration error:', err);

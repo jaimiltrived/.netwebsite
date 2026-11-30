@@ -58,10 +58,10 @@
     </nav>
 
     <!-- Main Visitor Content Placeholder -->
-    <form id="visitorForm" runat="server">
+    <div id="visitorForm">
         <asp:ContentPlaceHolder ID="MainContent" runat="server">
         </asp:ContentPlaceHolder>
-    </form>
+    </div>
 
     <!-- Visitor Footer -->
     <footer class="mt-auto py-4 bg-card-theme border-top fs-8 text-color-muted">

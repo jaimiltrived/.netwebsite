@@ -119,8 +119,8 @@ CREATE TABLE `tbl_Visitors` (
     `VisitDate` DATE NOT NULL,
     `VisitTime` VARCHAR(20) NOT NULL,
     `Status` VARCHAR(30) DEFAULT 'Pending Review', -- 'Draft', 'Pending Review', 'Under Verification', 'Approved', 'Pass Generated', 'Inside', 'Completed', 'Rejected', 'Cancelled', 'Expired'
-    `PhotoUrl` VARCHAR(500) NULL,
-    `IdProofUrl` VARCHAR(500) NULL,
+    `PhotoUrl` MEDIUMTEXT NULL,
+    `IdProofUrl` MEDIUMTEXT NULL,
     `QrToken` VARCHAR(255) NULL,
     `EmailVerified` TINYINT(1) NOT NULL DEFAULT 0,
     `VerificationOtp` VARCHAR(10) NULL,
