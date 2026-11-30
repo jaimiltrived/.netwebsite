@@ -55,79 +55,67 @@
                     <h5 class="modal-title text-bold"><i class="bi bi-person-plus-fill text-primary me-2"></i>Register New Visitor</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
-                <form id="add-visitor-form" class="needs-validation" novalidate>
+                <form id="addVisitorForm" runat="server" class="needs-validation" novalidate>
                     <div class="modal-body p-4">
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label-premium" for="addVisName">Full Name <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control form-control-premium" id="addVisName" placeholder="e.g. Rahul Sharma" required minlength="2">
+                                <asp:TextBox ID="addVisName" ClientIDMode="Static" runat="server" CssClass="form-control form-control-premium" placeholder="e.g. Rahul Sharma" required="required" minlength="2"></asp:TextBox>
                                 <div class="invalid-feedback">Please enter visitor's full name.</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label-premium" for="addVisEmail">Email Address <span class="text-danger">*</span></label>
-                                <input type="email" class="form-control form-control-premium" id="addVisEmail" placeholder="e.g. rahul@example.com" required>
+                                <asp:TextBox ID="addVisEmail" ClientIDMode="Static" runat="server" TextMode="Email" CssClass="form-control form-control-premium" placeholder="e.g. rahul@example.com" required="required"></asp:TextBox>
                                 <div class="invalid-feedback">Please enter a valid email address.</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label-premium" for="addVisPhone">Phone Number <span class="text-danger">*</span></label>
-                                <input type="tel" class="form-control form-control-premium" id="addVisPhone" placeholder="+91 98765 01880" required>
+                                <asp:TextBox ID="addVisPhone" ClientIDMode="Static" runat="server" TextMode="Phone" CssClass="form-control form-control-premium" placeholder="+91 98765 01880" required="required"></asp:TextBox>
                                 <div class="invalid-feedback">Please enter a valid phone number.</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label-premium" for="addVisCompany">Company / Organization <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control form-control-premium" id="addVisCompany" placeholder="e.g. Tata Consultancy Services" required>
+                                <asp:TextBox ID="addVisCompany" ClientIDMode="Static" runat="server" CssClass="form-control form-control-premium" placeholder="e.g. Tata Consultancy Services" required="required"></asp:TextBox>
                                 <div class="invalid-feedback">Company name is required.</div>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label-premium" for="addVisHost">Host Employee <span class="text-danger">*</span></label>
-                                <select class="form-select form-control-premium" id="addVisHost" required>
-                                    <option value="Dr. Priya Sharma">Dr. Priya Sharma (IT)</option>
-                                    <option value="Arjun Mehta">Arjun Mehta (HR)</option>
-                                    <option value="Prof. Anand Kulkarni">Prof. Anand Kulkarni (Academics)</option>
-                                    <option value="Capt. Devendra Rathore">Capt. Devendra Rathore (Admin)</option>
-                                    <option value="Siddharth Malhotra">Siddharth Malhotra (Engineering)</option>
-                                </select>
+                                <asp:DropDownList ID="addVisHost" ClientIDMode="Static" runat="server" CssClass="form-select form-control-premium" required="required"></asp:DropDownList>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label-premium" for="addVisDept">Department <span class="text-danger">*</span></label>
-                                <select class="form-select form-control-premium" id="addVisDept" required>
-                                    <option value="Information Technology">Information Technology</option>
-                                    <option value="Human Resources">Human Resources</option>
-                                    <option value="Administration">Administration</option>
-                                    <option value="Academics">Academics</option>
-                                    <option value="Engineering">Engineering</option>
-                                </select>
+                                <asp:DropDownList ID="addVisDept" ClientIDMode="Static" runat="server" CssClass="form-select form-control-premium" required="required"></asp:DropDownList>
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label-premium" for="addVisDate">Schedule Date <span class="text-danger">*</span></label>
-                                <input type="date" class="form-control form-control-premium" id="addVisDate" required>
+                                <asp:TextBox ID="addVisDate" ClientIDMode="Static" runat="server" TextMode="Date" CssClass="form-control form-control-premium" required="required"></asp:TextBox>
                                 <div class="invalid-feedback">Please select date.</div>
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label-premium" for="addVisTime">Schedule Time <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control form-control-premium" id="addVisTime" value="10:00 AM" placeholder="10:00 AM" required>
+                                <asp:TextBox ID="addVisTime" ClientIDMode="Static" runat="server" CssClass="form-control form-control-premium" Text="10:00 AM" placeholder="10:00 AM" required="required"></asp:TextBox>
                                 <div class="invalid-feedback">Please specify arrival time.</div>
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label-premium" for="addVisStatus">Pass Status <span class="text-danger">*</span></label>
-                                <select class="form-select form-control-premium" id="addVisStatus" required>
-                                    <option value="Approved" selected>Approved</option>
-                                    <option value="Pending">Pending</option>
-                                    <option value="Inside">Inside</option>
-                                    <option value="Exited">Exited</option>
-                                    <option value="Rejected">Rejected</option>
-                                </select>
+                                <asp:DropDownList ID="addVisStatus" ClientIDMode="Static" runat="server" CssClass="form-select form-control-premium" required="required">
+                                    <asp:ListItem Value="Approved" Selected="True">Approved</asp:ListItem>
+                                    <asp:ListItem Value="Pending">Pending</asp:ListItem>
+                                    <asp:ListItem Value="Inside">Inside</asp:ListItem>
+                                    <asp:ListItem Value="Exited">Exited</asp:ListItem>
+                                    <asp:ListItem Value="Rejected">Rejected</asp:ListItem>
+                                </asp:DropDownList>
                             </div>
                             <div class="col-12">
                                 <label class="form-label-premium" for="addVisPurpose">Purpose of Visit <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control form-control-premium" id="addVisPurpose" placeholder="e.g. Official Vendor Meeting" required>
+                                <asp:TextBox ID="addVisPurpose" ClientIDMode="Static" runat="server" CssClass="form-control form-control-premium" placeholder="e.g. Official Vendor Meeting" required="required"></asp:TextBox>
                                 <div class="invalid-feedback">Please specify purpose of visit.</div>
                             </div>
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-premium btn-premium-outline" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-premium btn-premium-primary"><i class="bi bi-plus-circle me-1"></i>Register Visitor</button>
+                        <asp:Button ID="btnAddVisitor" ClientIDMode="Static" runat="server" CssClass="btn btn-premium btn-premium-primary" Text="Register Visitor" OnClientClick="return validateAddVisitorServerForm();" OnClick="btnAddVisitor_Click" />
                     </div>
                 </form>
             </div>
@@ -378,79 +366,6 @@
         if (statusFilter) {
             statusFilter.addEventListener('change', () => {
                 renderRecVisitorsTable(statusFilter.value);
-            });
-        }
-
-        const addForm = document.getElementById('add-visitor-form');
-        if (addForm) {
-            addForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                if (window.SVPMSForms && !window.SVPMSForms.validateForm(addForm, true)) {
-                    return;
-                }
-
-                const name = document.getElementById('addVisName').value.trim();
-                const email = document.getElementById('addVisEmail').value.trim();
-                const phone = document.getElementById('addVisPhone').value.trim();
-                const company = document.getElementById('addVisCompany').value.trim();
-                const host = document.getElementById('addVisHost').value;
-                const dept = document.getElementById('addVisDept').value;
-                const date = document.getElementById('addVisDate').value || new Date().toISOString().split('T')[0];
-                const time = document.getElementById('addVisTime').value.trim() || '10:00 AM';
-                const status = document.getElementById('addVisStatus').value;
-                const purpose = document.getElementById('addVisPurpose').value.trim();
-
-                const visitors = getRecVisitors();
-                const newVis = {
-                    id: 'VIS-2026-' + Math.floor(100000 + Math.random() * 900000),
-                    name,
-                    email,
-                    phone,
-                    company,
-                    host,
-                    department: dept,
-                    purpose,
-                    date,
-                    time,
-                    status,
-                    photo: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80',
-                    idProof: 'https://placehold.co/400x250/2563eb/ffffff?text=' + encodeURIComponent(name) + '+ID',
-                    entryTime: status === 'Inside' ? time : '',
-                    exitTime: status === 'Exited' || status === 'Completed' ? time : ''
-                };
-
-                if (window.SVPMS && window.SVPMS.apiPost) {
-                    const res = await window.SVPMS.apiPost('register_visitor', newVis);
-                    if (!res || !res.success) {
-                        Swal.fire('Database Error', (res && res.message) || 'Could not save visitor to MySQL. Please ensure you are logged in.', 'error');
-                        return;
-                    }
-                    if (res.passId) newVis.id = res.passId;
-                    if (res.qrToken) newVis.qrToken = res.qrToken;
-                    if (res.status) newVis.status = res.status;
-                }
-
-                visitors.unshift(newVis);
-                saveRecVisitors(visitors);
-
-                const modalEl = document.getElementById('addVisitorModal');
-                if (modalEl) {
-                    const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
-                    modal.hide();
-                }
-
-                addForm.reset();
-                if (addDateEl) addDateEl.value = getLocalToday();
-                addForm.classList.remove('was-validated');
-                addForm.querySelectorAll('.is-valid, .is-invalid').forEach(el => el.classList.remove('is-valid', 'is-invalid'));
-
-                renderRecVisitorsTable(statusFilter ? statusFilter.value : '');
-
-                if (typeof showSuccessToast === 'function') {
-                    showSuccessToast(`Visitor ${name} registered successfully.`);
-                } else {
-                    Swal.fire('Registered!', `${name} has been added.`, 'success');
-                }
             });
         }
 

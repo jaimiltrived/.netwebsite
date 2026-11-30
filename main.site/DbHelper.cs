@@ -150,5 +150,169 @@ namespace main.site
                 return false;
             }
         }
+
+        public static void PopulateVisitorDropdowns(System.Web.UI.WebControls.DropDownList ddlHost, System.Web.UI.WebControls.DropDownList ddlDept)
+        {
+            if (ddlHost != null)
+            {
+                ddlHost.Items.Clear();
+                DataTable dtEmp = ExecuteQuery("SELECT FullName, DepartmentName FROM tbl_Employees e LEFT JOIN tbl_Departments d ON e.DepartmentId = d.DepartmentId WHERE e.Status = 'Active' ORDER BY e.FullName");
+                if (dtEmp.Rows.Count > 0)
+                {
+                    foreach (DataRow row in dtEmp.Rows)
+                    {
+                        string name = row["FullName"]?.ToString() ?? "";
+                        string dept = row["DepartmentName"]?.ToString() ?? "Staff";
+                        if (!string.IsNullOrWhiteSpace(name))
+                        {
+                            ddlHost.Items.Add(new System.Web.UI.WebControls.ListItem($"{name} ({dept})", name));
+                        }
+                    }
+                }
+                if (ddlHost.Items.Count == 0)
+                {
+                    ddlHost.Items.Add(new System.Web.UI.WebControls.ListItem("Dr. Priya Sharma (IT)", "Dr. Priya Sharma"));
+                    ddlHost.Items.Add(new System.Web.UI.WebControls.ListItem("Arjun Mehta (HR)", "Arjun Mehta"));
+                    ddlHost.Items.Add(new System.Web.UI.WebControls.ListItem("Prof. Anand Kulkarni (Academics)", "Prof. Anand Kulkarni"));
+                    ddlHost.Items.Add(new System.Web.UI.WebControls.ListItem("Capt. Devendra Rathore (Admin)", "Capt. Devendra Rathore"));
+                    ddlHost.Items.Add(new System.Web.UI.WebControls.ListItem("Siddharth Malhotra (Engineering)", "Siddharth Malhotra"));
+                }
+            }
+
+            if (ddlDept != null)
+            {
+                ddlDept.Items.Clear();
+                DataTable dtDept = ExecuteQuery("SELECT DepartmentName FROM tbl_Departments ORDER BY DepartmentName");
+                if (dtDept.Rows.Count > 0)
+                {
+                    foreach (DataRow row in dtDept.Rows)
+                    {
+                        string deptName = row["DepartmentName"]?.ToString() ?? "";
+                        if (!string.IsNullOrWhiteSpace(deptName))
+                        {
+                            ddlDept.Items.Add(new System.Web.UI.WebControls.ListItem(deptName, deptName));
+                        }
+                    }
+                }
+                if (ddlDept.Items.Count == 0)
+                {
+                    ddlDept.Items.Add(new System.Web.UI.WebControls.ListItem("Information Technology", "Information Technology"));
+                    ddlDept.Items.Add(new System.Web.UI.WebControls.ListItem("Human Resources", "Human Resources"));
+                    ddlDept.Items.Add(new System.Web.UI.WebControls.ListItem("Administration", "Administration"));
+                    ddlDept.Items.Add(new System.Web.UI.WebControls.ListItem("Academics", "Academics"));
+                    ddlDept.Items.Add(new System.Web.UI.WebControls.ListItem("Engineering", "Engineering"));
+                }
+            }
+        }
+
+        public static bool InsertVisitorDirect(
+            string name,
+            string email,
+            string phone,
+            string company,
+            string hostName,
+            string deptName,
+            string dateStr,
+            string timeStr,
+            string status,
+            string purpose,
+            out string passId,
+            out string message)
+        {
+            passId = "";
+            message = "";
+
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(phone))
+            {
+                message = "Name, email, and phone are required.";
+                return false;
+            }
+
+            DateTime parsedDate;
+            if (!DateTime.TryParse(dateStr, out parsedDate))
+            {
+                parsedDate = DateTime.Today;
+            }
+            if (parsedDate.Date < DateTime.Today)
+            {
+                message = "Visit date cannot be in the past.";
+                return false;
+            }
+            string normalizedDate = parsedDate.ToString("yyyy-MM-dd");
+            string normalizedTime = string.IsNullOrWhiteSpace(timeStr) ? "10:00 AM" : timeStr.Trim();
+            string finalStatus = string.IsNullOrWhiteSpace(status) ? "Approved" : status.Trim();
+            string finalPurpose = string.IsNullOrWhiteSpace(purpose) ? "Official Meeting" : purpose.Trim();
+
+            int? hostId = null;
+            if (!string.IsNullOrWhiteSpace(hostName))
+            {
+                object hObj = ExecuteScalar("SELECT EmployeeId FROM tbl_Employees WHERE LOWER(FullName) LIKE LOWER(@h) LIMIT 1",
+                    new MySqlParameter("@h", "%" + hostName.Trim() + "%"));
+                if (hObj != null && hObj != DBNull.Value) hostId = Convert.ToInt32(hObj);
+            }
+
+            int? deptId = null;
+            if (!string.IsNullOrWhiteSpace(deptName))
+            {
+                object dObj = ExecuteScalar("SELECT DepartmentId FROM tbl_Departments WHERE LOWER(DepartmentName) LIKE LOWER(@d) LIMIT 1",
+                    new MySqlParameter("@d", "%" + deptName.Trim() + "%"));
+                if (dObj != null && dObj != DBNull.Value) deptId = Convert.ToInt32(dObj);
+            }
+
+            object dupCount = ExecuteScalar(
+                "SELECT COUNT(*) FROM tbl_Visitors WHERE LOWER(Email) = LOWER(@em) AND VisitDate = @vd AND Status IN ('Pending', 'Pending Review', 'Under Verification', 'Approved', 'Pass Generated', 'Inside')",
+                new MySqlParameter("@em", email.Trim()),
+                new MySqlParameter("@vd", normalizedDate));
+            if (Convert.ToInt32(dupCount) > 0)
+            {
+                message = "An active visit request already exists for this email on the selected date.";
+                return false;
+            }
+
+            var rng = new Random();
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                string candidate = "VIS-2026-" + rng.Next(100000, 999999);
+                object exists = ExecuteScalar("SELECT COUNT(*) FROM tbl_Visitors WHERE PassId = @pid", new MySqlParameter("@pid", candidate));
+                if (Convert.ToInt32(exists) == 0)
+                {
+                    passId = candidate;
+                    break;
+                }
+            }
+            if (string.IsNullOrEmpty(passId))
+            {
+                passId = "VIS-2026-" + DateTime.Now.ToString("HHmmss");
+            }
+
+            string qrToken = "TOKEN-" + Guid.NewGuid().ToString("N").Substring(0, 12).ToUpper();
+            string photoUrl = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=facearea&facepad=2&w=256&h=256&q=80";
+            string idProofUrl = "https://placehold.co/400x250/2563eb/ffffff?text=" + Uri.EscapeDataString(name.Trim()) + "+ID";
+
+            string insertSql = @"
+                INSERT INTO tbl_Visitors
+                (PassId, FullName, Email, Phone, Company, Purpose, HostEmployeeId, DepartmentId, VisitDate, VisitTime, Status, PhotoUrl, IdProofUrl, QrToken)
+                VALUES
+                (@passId, @name, @email, @phone, @company, @purpose, @hostId, @deptId, @vDate, @vTime, @status, @photo, @idProof, @token)";
+
+            ExecuteNonQuery(insertSql,
+                new MySqlParameter("@passId", passId),
+                new MySqlParameter("@name", name.Trim()),
+                new MySqlParameter("@email", email.Trim()),
+                new MySqlParameter("@phone", phone.Trim()),
+                new MySqlParameter("@company", company.Trim()),
+                new MySqlParameter("@purpose", finalPurpose),
+                new MySqlParameter("@hostId", hostId.HasValue ? (object)hostId.Value : DBNull.Value),
+                new MySqlParameter("@deptId", deptId.HasValue ? (object)deptId.Value : DBNull.Value),
+                new MySqlParameter("@vDate", normalizedDate),
+                new MySqlParameter("@vTime", normalizedTime),
+                new MySqlParameter("@status", finalStatus),
+                new MySqlParameter("@photo", photoUrl),
+                new MySqlParameter("@idProof", idProofUrl),
+                new MySqlParameter("@token", qrToken));
+
+            message = $"Visitor {name.Trim()} registered ({passId}).";
+            return true;
+        }
     }
 }

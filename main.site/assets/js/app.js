@@ -137,7 +137,7 @@
 
     function populateDropdowns(employees, departments, buildings, gates) {
         // Populate Host Employee Dropdowns
-        const hostSelects = ['wHost', 'vHost', 'walkHost', 'pubHost', 'addVisHost', 'editVisHost'];
+        const hostSelects = ['wHost', 'vHost', 'walkHost', 'pubHost', 'editVisHost'];
         hostSelects.forEach(id => {
             const sel = document.getElementById(id);
             if (sel && employees && employees.length > 0) {
@@ -150,14 +150,11 @@
                     if (emp.name === curVal) opt.selected = true;
                     sel.appendChild(opt);
                 });
-                if (id === 'addVisHost' && !sel.value && sel.options.length > 1) {
-                    sel.selectedIndex = 1;
-                }
             }
         });
 
         // Populate Department Dropdowns
-        const deptSelects = ['wDept', 'vDept', 'pubDept', 'empDept', 'editEmpDept', 'addVisDept', 'editVisDept'];
+        const deptSelects = ['wDept', 'vDept', 'pubDept', 'empDept', 'editEmpDept', 'editVisDept'];
         deptSelects.forEach(id => {
             const sel = document.getElementById(id);
             if (sel && departments && departments.length > 0) {
@@ -170,9 +167,6 @@
                     if (dept.name === curVal) opt.selected = true;
                     sel.appendChild(opt);
                 });
-                if (id === 'addVisDept' && !sel.value && sel.options.length > 1) {
-                    sel.selectedIndex = 1;
-                }
             }
         });
 
@@ -195,6 +189,15 @@
     }
 
     // Expose SVPMS namespace
+    window.validateAddVisitorServerForm = function () {
+        const form = document.getElementById('addVisitorForm') || document.getElementById('add-visitor-form');
+        if (!form) return true;
+        if (window.SVPMSForms && !window.SVPMSForms.validateForm(form, true)) {
+            return false;
+        }
+        return true;
+    };
+
     window.SVPMS = {
         getApiUrl,
         apiGet,
