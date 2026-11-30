@@ -112,7 +112,7 @@ function initEmployeeFormHandlers() {
     // Add Employee Submit
     const addForm = document.getElementById('add-employee-form');
     if (addForm) {
-        addForm.addEventListener('submit', (e) => {
+        addForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (window.SVPMSForms && !window.SVPMSForms.validateForm(addForm, true)) {
                 return;
@@ -132,12 +132,17 @@ function initEmployeeFormHandlers() {
                 status
             };
 
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                const res = await window.SVPMS.apiPost('save_employee', { code: newEmp.id, name, email, department: dept, status });
+                if (!res || !res.success) {
+                    Swal.fire('Database Error', (res && res.message) || 'Could not save employee to MySQL.', 'error');
+                    return;
+                }
+                if (res.id) newEmp.id = res.id;
+            }
+
             employees.push(newEmp);
             saveEmployees(employees);
-
-            if (window.SVPMS && window.SVPMS.apiPost) {
-                window.SVPMS.apiPost('save_employee', { code: newEmp.id, name, email, department: dept, status });
-            }
 
             // Hide modal
             const modalEl = document.getElementById('addEmployeeModal');
@@ -333,7 +338,7 @@ function initDepartmentFormHandlers() {
     // Add Department Submit
     const addForm = document.getElementById('add-dept-form');
     if (addForm) {
-        addForm.addEventListener('submit', (e) => {
+        addForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (window.SVPMSForms && !window.SVPMSForms.validateForm(addForm, true)) {
                 return;
@@ -353,12 +358,17 @@ function initDepartmentFormHandlers() {
                 status
             };
 
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                const res = await window.SVPMS.apiPost('save_department', { id: newDept.code, name, building, status });
+                if (!res || !res.success) {
+                    Swal.fire('Database Error', (res && res.message) || 'Could not save department to MySQL.', 'error');
+                    return;
+                }
+                if (res.id) newDept.code = res.id;
+            }
+
             departments.push(newDept);
             saveDepartments(departments);
-
-            if (window.SVPMS && window.SVPMS.apiPost) {
-                window.SVPMS.apiPost('save_department', { id: newDept.code, name, building, status });
-            }
 
             const modalEl = document.getElementById('addDeptModal');
             if (modalEl) {
@@ -552,7 +562,7 @@ function initBuildingFormHandlers() {
     // Add Building Submit
     const addForm = document.getElementById('add-building-form');
     if (addForm) {
-        addForm.addEventListener('submit', (e) => {
+        addForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (window.SVPMSForms && !window.SVPMSForms.validateForm(addForm, true)) {
                 return;
@@ -565,18 +575,25 @@ function initBuildingFormHandlers() {
             const status = document.getElementById('bldStatus') ? document.getElementById('bldStatus').value : 'Active';
 
             const buildings = getBuildings();
+            let finalCode = code || 'BLDG-0' + (buildings.length + 1);
+
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                const res = await window.SVPMS.apiPost('save_building', { id: code, name, departments: depts, gatesCount: gates, status });
+                if (!res || !res.success) {
+                    Swal.fire('Database Error', (res && res.message) || 'Could not save building to MySQL.', 'error');
+                    return;
+                }
+                if (res.id) finalCode = res.id;
+            }
+
             buildings.push({
-                code: code || 'BLDG-0' + (buildings.length + 1),
+                code: finalCode,
                 name,
                 departments: depts,
                 gatesCount: gates,
                 status
             });
             saveBuildings(buildings);
-
-            if (window.SVPMS && window.SVPMS.apiPost) {
-                window.SVPMS.apiPost('save_building', { id: code, name, departments: depts, gatesCount: gates, status });
-            }
 
             const modalEl = document.getElementById('addBuildingModal');
             if (modalEl) {
@@ -770,7 +787,7 @@ function initGateFormHandlers() {
     // Add Gate Submit
     const addForm = document.getElementById('add-gate-form');
     if (addForm) {
-        addForm.addEventListener('submit', (e) => {
+        addForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (window.SVPMSForms && !window.SVPMSForms.validateForm(addForm, true)) {
                 return;
@@ -783,18 +800,25 @@ function initGateFormHandlers() {
             const status = document.getElementById('gateStatus') ? document.getElementById('gateStatus').value : 'Online';
 
             const gates = getGates();
+            let finalCode = code || 'GATE-104';
+
+            if (window.SVPMS && window.SVPMS.apiPost) {
+                const res = await window.SVPMS.apiPost('save_gate', { id: code, name, building: bld, authorizedRoles: roles, status });
+                if (!res || !res.success) {
+                    Swal.fire('Database Error', (res && res.message) || 'Could not save gate to MySQL.', 'error');
+                    return;
+                }
+                if (res.id) finalCode = res.id;
+            }
+
             gates.push({
-                code: code || 'GATE-104',
+                code: finalCode,
                 name,
                 building: bld,
                 roles,
                 status
             });
             saveGates(gates);
-
-            if (window.SVPMS && window.SVPMS.apiPost) {
-                window.SVPMS.apiPost('save_gate', { id: code, name, building: bld, authorizedRoles: roles, status });
-            }
 
             const modalEl = document.getElementById('addGateModal');
             if (modalEl) {
