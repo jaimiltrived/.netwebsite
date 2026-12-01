@@ -10,6 +10,21 @@ namespace main.site
 {
     public static class DbHelper
     {
+        /// <summary>
+        /// Custom delegate and event fired whenever a visitor is registered via direct MySQL query.
+        /// </summary>
+        public delegate void VisitorRegisteredHandler(string passId, string visitorName, string status);
+        public static event VisitorRegisteredHandler OnVisitorRegistered;
+
+        static DbHelper()
+        {
+            // Multicast delegate subscribers: debug trace + registration audit hook
+            OnVisitorRegistered += (passId, visitorName, status) =>
+            {
+                System.Diagnostics.Debug.WriteLine($"[SVPMS] Visitor registered: {passId} - {visitorName} ({status})");
+            };
+        }
+
         private static string _connectionString;
 
         public static string ConnectionString
@@ -313,6 +328,7 @@ namespace main.site
                     new MySqlParameter("@idProof", idProofUrl),
                     new MySqlParameter("@token", qrToken));
 
+                OnVisitorRegistered?.Invoke(passId, name.Trim(), finalStatus);
                 message = $"Visitor {name.Trim()} saved to MySQL database (Pass ID: {passId}).";
                 return true;
             }
